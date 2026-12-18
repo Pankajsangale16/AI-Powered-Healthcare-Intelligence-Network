@@ -19,6 +19,12 @@ const getApiBaseUrl = (): string => {
 
 export const API_BASE_URL = getApiBaseUrl();
 
+export const getActiveLanguage = (): 'en' | 'hi' | 'mr' => {
+  if (typeof window === 'undefined') return 'en';
+  const lang = window.localStorage.getItem('healthai_lang');
+  return lang === 'hi' || lang === 'mr' ? lang : 'en';
+};
+
 export interface ApiError {
   code: string;
   message: string;
@@ -488,30 +494,31 @@ export const api = {
     age?: number | null;
     sex?: string;
     duration_days?: number | null;
+    language?: 'en' | 'hi' | 'mr';
   }) =>
     request<{ questions: DiseaseFollowUpQuestion[] }>(
       '/disease/follow-ups/',
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, language: payload.language || getActiveLanguage() }),
       },
       25000
     ),
 
-  triageDisease: (payload: DiseaseTriagePayload, signal?: AbortSignal) =>
+  triageDisease: (payload: DiseaseTriagePayload & { language?: 'en' | 'hi' | 'mr' }, signal?: AbortSignal) =>
     request<DiseaseTriageResult>(
       '/disease/triage/',
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, language: payload.language || getActiveLanguage() }),
         signal,
       },
       45000
     ),
 
-  searchDisease: (query: string, signal?: AbortSignal) =>
+  searchDisease: (query: string, signal?: AbortSignal, language?: 'en' | 'hi' | 'mr') =>
     request<{ query: string; count: number; results: DiseaseSearchItem[] }>(
-      `/disease/search/?q=${encodeURIComponent(query)}`,
+      `/disease/search/?q=${encodeURIComponent(query)}&lang=${language || getActiveLanguage()}`,
       { signal },
       30000
     ),
@@ -552,7 +559,7 @@ export const api = {
       '/chat/',
       {
         method: 'POST',
-        body: JSON.stringify({ query, messages, stream: false }),
+        body: JSON.stringify({ query, messages, stream: false, language: getActiveLanguage() }),
         signal,
       },
       45000
@@ -572,7 +579,7 @@ export const api = {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream',
         },
-        body: JSON.stringify({ query, stream: true }),
+        body: JSON.stringify({ query, stream: true, language: getActiveLanguage() }),
         signal,
       });
 
@@ -648,14 +655,16 @@ export const api = {
   },
 
   recommendDoctors: (payload: FormData | Record<string, any>) => {
+    const lang = getActiveLanguage();
     if (payload instanceof FormData) {
+      if (!payload.has('language')) payload.append('language', lang);
       return requestMultipart<DoctorRecommendResponse>('/doctors/recommend/', payload, 60000);
     }
     return request<DoctorRecommendResponse>(
       '/doctors/recommend/',
       {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, language: payload.language || lang }),
       },
       60000
     );

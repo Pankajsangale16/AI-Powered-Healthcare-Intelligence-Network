@@ -33,6 +33,7 @@ class ChatView(APIView):
         serializer.is_valid(raise_exception=True)
 
         query = serializer.validated_data["query"]
+        language = serializer.validated_data.get("language", "en")
         wants_stream = serializer.validated_data.get("stream", False) or \
             "text/event-stream" in request.headers.get("Accept", "")
 
@@ -40,7 +41,7 @@ class ChatView(APIView):
 
         if wants_stream:
             response = StreamingHttpResponse(
-                service.stream_response(query),
+                service.stream_response(query, language=language),
                 content_type="text/event-stream"
             )
             response["Cache-Control"] = "no-cache"
@@ -48,7 +49,7 @@ class ChatView(APIView):
             return response
 
         try:
-            result = service.generate_response(query)
+            result = service.generate_response(query, language=language)
             return Response(
                 {
                     "role": "assistant",

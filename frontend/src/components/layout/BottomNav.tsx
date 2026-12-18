@@ -1,18 +1,20 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Activity, Stethoscope, Pill, Heart, UserRoundCheck, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const bottomTabs = [
-  { path: '/', label: 'Home', icon: Activity },
-  { path: '/disease', label: 'Disease', icon: Stethoscope },
-  { path: '/drugs', label: 'Drugs', icon: Pill },
-  { path: '/heart', label: 'Heart', icon: Heart },
-  { path: '/doctors', label: 'Doctors', icon: UserRoundCheck },
-  { path: '/medibot', label: 'Medibot', icon: MessageSquare },
+  { path: '/', labelKey: 'bottomNav.home', icon: Activity },
+  { path: '/disease', labelKey: 'bottomNav.disease', icon: Stethoscope },
+  { path: '/drugs', labelKey: 'bottomNav.drugs', icon: Pill },
+  { path: '/heart', labelKey: 'bottomNav.heart', icon: Heart },
+  { path: '/doctors', labelKey: 'bottomNav.doctors', icon: UserRoundCheck },
+  { path: '/medibot', labelKey: 'bottomNav.medibot', icon: MessageSquare },
 ];
 
 export const BottomNav: React.FC = () => {
+  const { t } = useTranslation();
   return (
     <nav
       aria-label="Mobile Navigation"
@@ -44,7 +46,7 @@ export const BottomNav: React.FC = () => {
                   >
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="text-[11px] leading-tight mt-0.5">{tab.label}</span>
+                  <span className="text-[11px] leading-tight mt-0.5">{t(tab.labelKey)}</span>
                 </>
               )}
             </NavLink>

@@ -56,11 +56,13 @@ class DiseaseSearchView(APIView):
         serializer.is_valid(raise_exception=True)
 
         query = serializer.validated_data["q"]
+        language = serializer.validated_data.get("lang", "en")
         svc = get_hybrid_triage_service()
-        matches = svc.search_all_diseases(query)
+        matches = svc.search_all_diseases(query, language=language)
 
         return Response({
             "query": query,
+            "language": language,
             "count": len(matches),
             "results": matches
         })
@@ -82,6 +84,7 @@ class DiseaseFollowUpsView(APIView):
             age=v.get("age"),
             sex=v.get("sex", ""),
             duration_days=v.get("duration_days"),
+            language=v.get("language", "en"),
         )
         return Response({"questions": questions}, status=status.HTTP_200_OK)
 
@@ -108,6 +111,7 @@ class DiseaseTriageView(APIView):
             severity=v.get("severity", "moderate"),
             follow_up_answers=v.get("follow_up_answers") or {},
             notes=v.get("notes", ""),
+            language=v.get("language", "en"),
         )
         if not result.get("success"):
             return Response(

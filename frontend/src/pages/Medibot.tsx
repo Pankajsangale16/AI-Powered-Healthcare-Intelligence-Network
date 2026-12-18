@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Send,
   Bot,
@@ -49,6 +50,7 @@ const SUGGESTION_CHIPS = [
 ];
 
 export const Medibot: React.FC = () => {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<DisplayMessage[]>(INITIAL_MESSAGES);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -175,10 +177,10 @@ export const Medibot: React.FC = () => {
           </div>
           <div>
             <h1 className="text-base sm:text-lg font-bold leading-none text-foreground">
-              Medibot AI Assistant
+              {t('medibot.title')}
             </h1>
             <span className="text-[11px] text-muted-foreground">
-              Powered by Groq LLM + FAISS Knowledge Base
+              {t('medibot.subtitle')}
             </span>
           </div>
         </div>
@@ -191,7 +193,7 @@ export const Medibot: React.FC = () => {
             className="text-xs h-8 text-muted-foreground hover:text-foreground gap-1"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Clear Chat</span>
+            <span className="hidden sm:inline">{t('medibot.clearChat')}</span>
           </Button>
         </div>
       </div>
@@ -241,7 +243,7 @@ export const Medibot: React.FC = () => {
       {messages.length <= 2 && (
         <div className="py-2 shrink-0">
           <span className="text-[11px] text-muted-foreground block mb-1.5 font-medium">
-            Try asking about:
+            {t('medibot.tryAsking')}
           </span>
           <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {SUGGESTION_CHIPS.map((chip) => (
@@ -274,7 +276,7 @@ export const Medibot: React.FC = () => {
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Describe symptoms or ask health question..."
+            placeholder={t('medibot.placeholder')}
             disabled={isLoading}
             className="flex-1 max-h-32 min-h-[48px] rounded-xl border border-input bg-background p-3 pr-10 text-base text-foreground shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
             style={{ fontSize: '16px' }}
@@ -294,7 +296,7 @@ export const Medibot: React.FC = () => {
 
         {/* Disclaimer Text */}
         <p className="mt-1.5 text-[11px] text-center text-muted-foreground">
-          Educational only — not a substitute for clinical advice. Consult a doctor before taking medication.
+          {t('medibot.disclaimer')}
         </p>
       </div>
     </div>

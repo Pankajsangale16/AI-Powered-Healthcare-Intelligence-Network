@@ -19,6 +19,7 @@ class ChatRequestSerializer(serializers.Serializer):
         help_text="Conversation history array"
     )
     stream = serializers.BooleanField(required=False, default=False)
+    language = serializers.ChoiceField(choices=["en", "hi", "mr"], required=False, default="en")
 
     def validate(self, attrs):
         query = attrs.get("query")

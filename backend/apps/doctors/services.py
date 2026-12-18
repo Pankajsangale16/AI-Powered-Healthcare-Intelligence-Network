@@ -705,6 +705,7 @@ class DoctorRecommenderService:
         min_verified_rating: Optional[float] = None,
         auto_sync_registry: bool = False,
         top_k: int = 10,
+        language: str = "en",
     ) -> Dict[str, Any]:
         """Main AI + XAI doctor recommendation pipeline."""
         report_analysis = None
@@ -807,10 +808,32 @@ class DoctorRecommenderService:
         if not location.strip() and patient_coords is None:
             missing_inputs.append("No geographical location provided.")
 
+        disclaimers = {
+            "en": (
+                "Recommendations support clinical navigation and decision-making only. "
+                "They do not constitute a medical diagnosis or replace professional medical judgment."
+            ),
+            "hi": (
+                "ये अनुशंसाएँ केवल सही डॉक्टर चुनने में सहायता के लिए हैं। "
+                "यह चिकित्सा निदान नहीं है और डॉक्टर के परामर्श का स्थान नहीं लेतीं।"
+            ),
+            "mr": (
+                "या शिफारसी केवळ योग्य डॉक्टर निवडण्यास मदत करण्यासाठी आहेत. "
+                "हे वैद्यकीय निदान नाही आणि डॉक्टरांच्या सल्ल्याचा पर्याय नाही."
+            ),
+        }
+        top_recommendations = scored_doctors[:top_k]
+        spec_insights = spec_analysis["recommended_specializations"]
+        if language in ("hi", "mr") and (top_recommendations or spec_insights):
+            top_recommendations, spec_insights = self._localize_recommendations_xai(
+                top_recommendations, spec_insights, language
+            )
+
         return {
             "success": True,
+            "language": language,
             "total_profiles_evaluated": len(doctors),
-            "returned_count": min(len(scored_doctors), top_k),
+            "returned_count": len(top_recommendations),
             "patient_context": {
                 "normalized_symptoms": spec_analysis["normalized_symptoms"],
                 "additional_terms": spec_analysis["additional_terms"],
@@ -821,15 +844,87 @@ class DoctorRecommenderService:
                 "preferred_distance_km": preferred_distance_km,
                 "missing_inputs": missing_inputs,
             },
-            "specialization_insights": spec_analysis["recommended_specializations"],
+            "specialization_insights": spec_insights,
             "report_analysis": report_analysis,
             "registry_sync": sync_summary,
-            "recommendations": scored_doctors[:top_k],
-            "clinical_disclaimer": (
-                "Recommendations support clinical navigation and decision-making only. "
-                "They do not constitute a medical diagnosis or replace professional medical judgment."
-            ),
+            "recommendations": top_recommendations,
+            "clinical_disclaimer": disclaimers.get(language, disclaimers["en"]),
         }
+
+    def _localize_recommendations_xai(
+        self,
+        doctors_list: List[Dict[str, Any]],
+        spec_insights: List[Dict[str, Any]],
+        language: str,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Translate patient-facing XAI explanations into Hindi or Marathi while keeping names & metrics intact."""
+        api_key = (os.environ.get("GROQ_API_KEY") or "").strip()
+        if not api_key:
+            return doctors_list, spec_insights
+        lang_label = "Hindi (हिन्दी)" if language == "hi" else "Marathi (मराठी)"
+        try:
+            from groq import Groq
+            client = Groq(api_key=api_key, timeout=10.0)
+            payload_in = {
+                "spec_reasons": [s.get("reason", "") for s in spec_insights],
+                "doctor_xai": [
+                    {
+                        "summary": d["xai_explanation"]["summary"],
+                        "specialization_match": d["xai_explanation"]["specialization_match"],
+                        "fee_match": d["xai_explanation"]["fee_match"],
+                        "location_match": d["xai_explanation"]["location_match"],
+                        "review_evaluation": d["xai_explanation"]["review_evaluation"],
+                    }
+                    for d in doctors_list[:8]
+                ],
+            }
+            for model_name in (os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"), "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
+                try:
+                    resp = client.chat.completions.create(
+                        model=model_name,
+                        temperature=0.1,
+                        max_tokens=2200,
+                        response_format={"type": "json_object"},
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": f"Translate all string values into natural, clear {lang_label}. Keep JSON structure and keys strictly identical.",
+                            },
+                            {"role": "user", "content": json.dumps(payload_in)},
+                        ],
+                    )
+                    tr = json.loads(resp.choices[0].message.content or "{}")
+                    tr_specs = tr.get("spec_reasons") or []
+                    tr_docs = tr.get("doctor_xai") or []
+                    new_specs = [
+                        {**s, "reason": str(tr_specs[i]) if i < len(tr_specs) and tr_specs[i] else s["reason"]}
+                        for i, s in enumerate(spec_insights)
+                    ]
+                    new_docs = []
+                    for i, d in enumerate(doctors_list):
+                        if i < len(tr_docs) and isinstance(tr_docs[i], dict):
+                            x = tr_docs[i]
+                            new_docs.append({
+                                **d,
+                                "xai_explanation": {
+                                    **d["xai_explanation"],
+                                    "summary": str(x.get("summary") or d["xai_explanation"]["summary"]),
+                                    "specialization_match": str(x.get("specialization_match") or d["xai_explanation"]["specialization_match"]),
+                                    "fee_match": str(x.get("fee_match") or d["xai_explanation"]["fee_match"]),
+                                    "location_match": str(x.get("location_match") or d["xai_explanation"]["location_match"]),
+                                    "review_evaluation": str(x.get("review_evaluation") or d["xai_explanation"]["review_evaluation"]),
+                                },
+                            })
+                        else:
+                            new_docs.append(d)
+                    return new_docs, new_specs
+                except Exception as exc:
+                    if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                        continue
+                    raise
+        except Exception as exc:
+            logger.warning("Failed to localize doctor XAI to %s: %s", language, exc)
+        return doctors_list, spec_insights
 
     def import_doctors_from_file(self, file_obj) -> Dict[str, Any]:
         """

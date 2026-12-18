@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Stethoscope,
   Search,
@@ -34,6 +35,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/utils';
 
 export const DiseasePrediction: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   const [symptoms, setSymptoms] = useState<string[]>([]);
@@ -81,7 +83,7 @@ export const DiseasePrediction: React.FC = () => {
     data: searchResults,
     isLoading: isSearchingDisease,
   } = useQuery({
-    queryKey: ['disease-search', debouncedQuery],
+    queryKey: ['disease-search', debouncedQuery, i18n.language],
     queryFn: () => api.searchDisease(debouncedQuery),
     enabled: debouncedQuery.length >= 2,
   });
@@ -191,7 +193,7 @@ export const DiseasePrediction: React.FC = () => {
           <div className="flex items-center gap-2">
             <Pill className="h-4 w-4 text-primary" />
             <h4 className="text-sm font-bold text-foreground">
-              Recommended Medicines (From Drug Catalog)
+              {t('disease.recommendedDrugsTitle')}
             </h4>
           </div>
           <Badge variant="outline" className="text-[11px]">
@@ -256,15 +258,15 @@ export const DiseasePrediction: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <Badge variant="default" className="gap-1">
             <Stethoscope className="h-3.5 w-3.5" />
-            Hybrid Clinical Triage
+            {t('disease.badge')}
           </Badge>
           <Badge variant="outline">Groq Clinical LLM + RandomForest</Badge>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Disease Prediction &amp; Clinical Triage
+          {t('disease.title')}
         </h1>
         <p className="mt-1 text-sm sm:text-base text-muted-foreground">
-          Combines symptom analysis, duration, severity, and follow-up triage to filter sparse-input errors, stratify urgency, and connect you to the right specialist.
+          {t('disease.subtitle')}
         </p>
       </div>
 
@@ -273,10 +275,10 @@ export const DiseasePrediction: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Check Symptoms &amp; Triage Context
+            {t('disease.cardTitle')}
           </CardTitle>
           <CardDescription>
-            Enter at least 3 symptoms for direct evaluation, or start with 1–2 symptoms to answer targeted clinical follow-up questions.
+            {t('disease.cardDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -288,14 +290,14 @@ export const DiseasePrediction: React.FC = () => {
                 setFollowUpQuestions([]);
               }}
               availableOptions={symptomsData?.results || []}
-              placeholder={isLoadingSymptoms ? 'Loading symptoms list...' : 'e.g., fever, cough, headache...'}
-              label="Selected Symptoms"
-              helperText="Press Enter or comma to add. Tap any tag to remove."
+              placeholder={isLoadingSymptoms ? 'Loading symptoms list...' : t('disease.symptomsPlaceholder')}
+              label={t('disease.symptomsLabel')}
+              helperText={t('disease.symptomsHelper')}
             />
 
             {/* Quick symptom pills */}
             <div>
-              <span className="text-xs text-muted-foreground block mb-2 font-medium">Common suggestions:</span>
+              <span className="text-xs text-muted-foreground block mb-2 font-medium">{t('disease.suggestionsLabel')}</span>
               <div className="flex flex-wrap gap-1.5">
                 {['high fever', 'headache', 'cough', 'fatigue', 'nausea', 'chest pain', 'skin rash', 'acidity'].map((suggest) => (
                   <button
@@ -318,7 +320,7 @@ export const DiseasePrediction: React.FC = () => {
             {/* Clinical Context: Age, Sex, Duration, Severity */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
               <Input
-                label="Age (Optional)"
+                label={t('disease.ageLabel')}
                 type="number"
                 min="1"
                 max="120"
@@ -328,21 +330,21 @@ export const DiseasePrediction: React.FC = () => {
               />
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-foreground">Sex (Optional)</label>
+                <label className="block text-sm font-medium text-foreground">{t('disease.sexLabel')}</label>
                 <select
                   value={sex}
                   onChange={(e) => setSex(e.target.value)}
                   className="flex h-12 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  <option value="">Prefer not to say</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
+                  <option value="">{t('disease.sexPlaceholder')}</option>
+                  <option value="female">{t('disease.sexFemale')}</option>
+                  <option value="male">{t('disease.sexMale')}</option>
+                  <option value="other">{t('disease.sexOther')}</option>
                 </select>
               </div>
 
               <Input
-                label="Duration (Days)"
+                label={t('disease.durationLabel')}
                 type="number"
                 min="0"
                 max="365"
@@ -352,7 +354,7 @@ export const DiseasePrediction: React.FC = () => {
               />
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-foreground">Severity</label>
+                <label className="block text-sm font-medium text-foreground">{t('disease.severityLabel')}</label>
                 <div className="grid grid-cols-3 gap-1 h-12 rounded-lg border border-input bg-background p-1">
                   {(['mild', 'moderate', 'severe'] as const).map((lvl) => (
                     <button
@@ -370,7 +372,7 @@ export const DiseasePrediction: React.FC = () => {
                           : 'text-muted-foreground hover:text-foreground'
                       )}
                     >
-                      {lvl}
+                      {t(`disease.${lvl}`)}
                     </button>
                   ))}
                 </div>
@@ -378,10 +380,10 @@ export const DiseasePrediction: React.FC = () => {
             </div>
 
             <Textarea
-              label="Additional Notes (Optional)"
+              label={t('disease.notesLabel')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g., Started after travel, worse at night, or known allergies..."
+              placeholder={t('disease.notesPlaceholder')}
               rows={2}
             />
 
@@ -392,10 +394,10 @@ export const DiseasePrediction: React.FC = () => {
                   <div>
                     <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                       <HelpCircle className="h-4 w-4 text-primary" />
-                      Quick Clinical Follow-Up Questions
+                      {t('disease.followUpTitle')}
                     </h4>
                     <p className="text-xs text-muted-foreground">
-                      Select one or more options that apply (tap again to deselect) to avoid sparse-input errors.
+                      {t('disease.followUpHint')}
                     </p>
                   </div>
                 </div>
@@ -443,8 +445,8 @@ export const DiseasePrediction: React.FC = () => {
               >
                 <Stethoscope className="mr-2 h-5 w-5" />
                 {symptoms.length > 0 && symptoms.length < 3 && followUpQuestions.length === 0
-                  ? 'Continue to Follow-Up Check'
-                  : 'Run Clinical Triage & Predict'}
+                  ? t('disease.continueFollowUp')
+                  : t('disease.runTriage')}
               </Button>
 
               {symptoms.length > 0 && symptoms.length < 3 && (
@@ -456,7 +458,7 @@ export const DiseasePrediction: React.FC = () => {
                   onClick={runTriage}
                   className="text-xs text-muted-foreground"
                 >
-                  Skip follow-ups &amp; predict directly
+                  {t('disease.skipFollowUp')}
                 </Button>
               )}
             </div>
@@ -501,7 +503,7 @@ export const DiseasePrediction: React.FC = () => {
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                    Primary Clinical Assessment
+                    {t('disease.primaryAssessment')}
                   </span>
                   <Badge variant={triageBadgeVariant(result.triage.level)}>
                     {result.triage.label}
@@ -527,7 +529,7 @@ export const DiseasePrediction: React.FC = () => {
                 {result.confidence_scores && result.confidence_scores.length > 0 && (
                   <div className="pt-4 border-t border-primary/20 space-y-2.5">
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                      Ranked Clinical Differentials
+                      {t('disease.rankedDifferentials')}
                     </span>
                     <div className="space-y-3">
                       {result.confidence_scores.slice(0, 4).map((item, idx) => (
@@ -558,7 +560,7 @@ export const DiseasePrediction: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <UserRoundCheck className="h-5 w-5 text-emerald-500" />
                     <span className="text-sm font-bold text-foreground">
-                      Recommended Specialist: {result.recommended_specialist}
+                      {t('disease.recommendedSpecialist')}: {result.recommended_specialist}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">{result.specialist_reason}</p>
@@ -568,7 +570,7 @@ export const DiseasePrediction: React.FC = () => {
                   onClick={() => goToFindDoctor(result.recommended_specialist)}
                   className="gap-2 shrink-0"
                 >
-                  <span>Find {result.recommended_specialist} Near Me</span>
+                  <span>{t('disease.findSpecialistNearMe', { specialist: result.recommended_specialist })}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -581,7 +583,7 @@ export const DiseasePrediction: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4 text-primary" />
-                        <CardTitle className="text-base">Precautions</CardTitle>
+                        <CardTitle className="text-base">{t('disease.precautions')}</CardTitle>
                       </div>
                       {expandedSections.precautions ? (
                         <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -610,7 +612,7 @@ export const DiseasePrediction: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Pill className="h-4 w-4 text-primary" />
-                        <CardTitle className="text-base">Typical Medications</CardTitle>
+                        <CardTitle className="text-base">{t('disease.medications')}</CardTitle>
                       </div>
                       {expandedSections.medications ? (
                         <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -639,7 +641,7 @@ export const DiseasePrediction: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Utensils className="h-4 w-4 text-primary" />
-                        <CardTitle className="text-base">Recommended Diet</CardTitle>
+                        <CardTitle className="text-base">{t('disease.diet')}</CardTitle>
                       </div>
                       {expandedSections.diet ? (
                         <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -668,7 +670,7 @@ export const DiseasePrediction: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Dumbbell className="h-4 w-4 text-primary" />
-                        <CardTitle className="text-base">Recommended Exercises &amp; Rest</CardTitle>
+                        <CardTitle className="text-base">{t('disease.workout')}</CardTitle>
                       </div>
                       {expandedSections.workout ? (
                         <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -706,10 +708,10 @@ export const DiseasePrediction: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5 text-primary" />
-            Search Disease Information (All Conditions)
+            {t('disease.searchTitle')}
           </CardTitle>
           <CardDescription>
-            Search any disease or medical condition (verified clinical database + AI medical encyclopedia) for symptoms, precautions, medications, diet, exercises, red flags, and specialist guidance.
+            {t('disease.searchDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -726,7 +728,7 @@ export const DiseasePrediction: React.FC = () => {
               <Input
                 value={diseaseSearchQuery}
                 onChange={(e) => setDiseaseSearchQuery(e.target.value)}
-                placeholder="Search any disease (e.g., Diabetes, PCOS, Anemia, Kidney Stone, Sciatica, Asthma)..."
+                placeholder={t('disease.searchPlaceholder')}
                 aria-label="Search disease name"
               />
             </div>
@@ -737,14 +739,14 @@ export const DiseasePrediction: React.FC = () => {
               className="gap-2 shrink-0"
             >
               <Search className="h-4 w-4" />
-              Search Disease
+              {t('disease.searchButton')}
             </Button>
           </form>
 
           {/* Popular Conditions Quick Chips */}
           <div>
             <span className="text-xs text-muted-foreground block mb-2 font-medium">
-              Popular searches:
+              {t('disease.popularSearches')}
             </span>
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -864,7 +866,7 @@ export const DiseasePrediction: React.FC = () => {
                       <div className="rounded-xl border border-border/80 bg-muted/25 p-3.5 space-y-1.5">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                           <ShieldCheck className="h-4 w-4 text-primary" />
-                          <span>Precautions</span>
+                          <span>{t('disease.precautions')}</span>
                         </div>
                         <ul className="space-y-1 text-xs text-muted-foreground">
                           {item.precautions.map((p, i) => (
@@ -881,7 +883,7 @@ export const DiseasePrediction: React.FC = () => {
                       <div className="rounded-xl border border-border/80 bg-muted/25 p-3.5 space-y-1.5">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                           <Pill className="h-4 w-4 text-primary" />
-                          <span>Typical Medications</span>
+                          <span>{t('disease.medications')}</span>
                         </div>
                         <ul className="space-y-1 text-xs text-muted-foreground">
                           {item.medications.map((m, i) => (
@@ -898,7 +900,7 @@ export const DiseasePrediction: React.FC = () => {
                       <div className="rounded-xl border border-border/80 bg-muted/25 p-3.5 space-y-1.5">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                           <Utensils className="h-4 w-4 text-primary" />
-                          <span>Recommended Diet</span>
+                          <span>{t('disease.diet')}</span>
                         </div>
                         <ul className="space-y-1 text-xs text-muted-foreground">
                           {item.diet.map((d, i) => (
@@ -915,7 +917,7 @@ export const DiseasePrediction: React.FC = () => {
                       <div className="rounded-xl border border-border/80 bg-muted/25 p-3.5 space-y-1.5">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                           <Dumbbell className="h-4 w-4 text-primary" />
-                          <span>Exercises &amp; Activity</span>
+                          <span>{t('disease.workout')}</span>
                         </div>
                         <ul className="space-y-1 text-xs text-muted-foreground">
                           {item.workout.map((w, i) => (

@@ -303,5 +303,6 @@ class DoctorRecommendView(APIView):
             min_verified_rating=v.get("min_verified_rating"),
             auto_sync_registry=v.get("auto_sync_registry", False),
             top_k=v.get("top_k", 10),
+            language=v.get("language", "en"),
         )
         return Response(result, status=status.HTTP_200_OK)

@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Activity, Stethoscope, Pill, Heart, UserRoundCheck, MessageSquare, Sun, Moon, Menu, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { cn } from '@/lib/utils';
 
 export const navItems = [
-  { path: '/', label: 'Home', icon: Activity },
-  { path: '/disease', label: 'Disease Prediction', icon: Stethoscope },
-  { path: '/drugs', label: 'Drug Recommendation', icon: Pill },
-  { path: '/heart', label: 'Heart Risk', icon: Heart },
-  { path: '/doctors', label: 'Find Doctor', icon: UserRoundCheck },
-  { path: '/medibot', label: 'Medibot AI', icon: MessageSquare },
+  { path: '/', labelKey: 'nav.home', label: 'Home', icon: Activity },
+  { path: '/disease', labelKey: 'nav.disease', label: 'Disease Prediction', icon: Stethoscope },
+  { path: '/drugs', labelKey: 'nav.drugs', label: 'Drug Recommendation', icon: Pill },
+  { path: '/heart', labelKey: 'nav.heart', label: 'Heart Risk', icon: Heart },
+  { path: '/doctors', labelKey: 'nav.doctors', label: 'Find Doctor', icon: UserRoundCheck },
+  { path: '/medibot', labelKey: 'nav.medibot', label: 'Medibot AI', icon: MessageSquare },
 ];
 
 export const Navbar: React.FC = () => {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { t } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -26,13 +29,13 @@ export const Navbar: React.FC = () => {
             <Activity className="h-6 w-6" />
           </div>
           <div className="flex flex-col">
-            <span className="text-base sm:text-lg font-bold leading-none tracking-tight">HealthAI</span>
-            <span className="text-[11px] text-muted-foreground font-normal tracking-wide">Healthcare Intelligence</span>
+            <span className="text-base sm:text-lg font-bold leading-none tracking-tight">{t('brand.name')}</span>
+            <span className="text-[11px] text-muted-foreground font-normal tracking-wide">{t('brand.subtitle')}</span>
           </div>
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+        <nav className="hidden md:flex items-center gap-1 lg:gap-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -41,22 +44,24 @@ export const Navbar: React.FC = () => {
                 to={item.path}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors select-none',
+                    'flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors select-none',
                     isActive
                       ? 'bg-primary/10 text-primary font-semibold'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   )
                 }
               >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{t(item.labelKey)}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        {/* Right Actions: Theme Toggle & Mobile Menu Trigger */}
+        {/* Right Actions: Language Switcher, Theme Toggle & Mobile Menu Trigger */}
         <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+
           <button
             type="button"
             onClick={toggleTheme}
@@ -98,7 +103,7 @@ export const Navbar: React.FC = () => {
                 }
               >
                 <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </NavLink>
             );
           })}

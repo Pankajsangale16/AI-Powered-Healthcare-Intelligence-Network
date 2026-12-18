@@ -18,6 +18,30 @@ from apps.doctors.registry_client import map_taxonomy_to_specialization
 
 logger = logging.getLogger(__name__)
 
+LANGUAGE_LABELS: Dict[str, str] = {
+    "en": "English",
+    "hi": "Hindi (हिन्दी)",
+    "mr": "Marathi (मराठी)",
+}
+
+TRIAGE_LABELS_I18N: Dict[str, Dict[str, str]] = {
+    "en": {
+        "low": "Low Risk — Home Care",
+        "moderate": "Moderate — Consult Doctor Within 24h",
+        "high": "High Risk — Urgent Care",
+    },
+    "hi": {
+        "low": "कम जोखिम — घरेलू देखभाल",
+        "moderate": "मध्यम जोखिम — 24 घंटे में डॉक्टर से मिलें",
+        "high": "उच्च जोखिम — तुरंत चिकित्सा सहायता लें",
+    },
+    "mr": {
+        "low": "कमी धोका — घरगुती काळजी",
+        "moderate": "मध्यम धोका — २४ तासांत डॉक्टरांचा सल्ला घ्या",
+        "high": "जास्त धोका — तातडीची वैद्यकीय मदत घ्या",
+    },
+}
+
 DISEASE_TO_SPECIALIST: Dict[str, str] = {
     "fungal infection": "Dermatology",
     "allergy": "General Medicine",
@@ -198,17 +222,20 @@ class HybridDiseaseTriageService:
             logger.warning("Condition drug lookup unavailable: %s", exc)
             return []
 
-    def search_all_diseases(self, query: str) -> List[Dict[str, Any]]:
+    def search_all_diseases(self, query: str, language: str = "en") -> List[Dict[str, Any]]:
         """
         Universal disease search covering:
         1. Exact / prefix / substring matches in the verified 41-disease dataset (preserving parity)
         2. Fuzzy spelling correction against the verified dataset
         3. Any other medical condition via FAISS medical context + Groq structured clinical reference
+        Supports English ('en'), Hindi ('hi'), and Marathi ('mr') patient-facing output.
         """
         q_clean = " ".join((query or "").strip().split())
         if len(q_clean) < 2:
             return []
+        lang = language if language in LANGUAGE_LABELS else "en"
         q_lower = q_clean.lower()
+        cache_key = f"{lang}:{q_lower}"
 
         disease_svc = ServiceRegistry.get_disease_service()
         local_matches = disease_svc.search(q_clean)
@@ -240,12 +267,16 @@ class HybridDiseaseTriageService:
                 ),
             })
 
-        if enriched_local:
+        if enriched_local and lang == "en":
             return enriched_local
 
-        # Cache lookup for AI Clinical Reference conditions outside the 41-row CSV
-        if q_lower in self._disease_search_cache:
-            return self._disease_search_cache[q_lower]
+        if cache_key in self._disease_search_cache:
+            return self._disease_search_cache[cache_key]
+
+        if enriched_local and lang != "en":
+            translated = self._translate_disease_entries(enriched_local, lang)
+            self._disease_search_cache[cache_key] = translated
+            return translated
 
         api_key = (os.environ.get("GROQ_API_KEY") or "").strip()
         if not api_key:
@@ -260,25 +291,28 @@ class HybridDiseaseTriageService:
         except Exception:
             pass
 
+        target_lang_label = LANGUAGE_LABELS[lang]
         try:
             from groq import Groq
-            client = Groq(api_key=api_key, timeout=10.0)
+            client = Groq(api_key=api_key, timeout=12.0)
             model_name = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 
             prompt = f"""Provide an accurate, educational medical reference entry for the searched condition: "{q_clean}".
+Target Language for patient-facing text values: {target_lang_label}
 {f'Reference snippets:{chr(10)}{rag_context}' if rag_context else ''}
 
 Rules:
 1. If "{q_clean}" is NOT a real medical disease, symptom, syndrome, or health condition (e.g. random gibberish or unrelated non-medical word), return {{"is_valid_condition": false}}.
 2. If it IS a real medical condition (or common abbreviation like PCOS, GERD, UTI, COPD, ADHD), return {{"is_valid_condition": true, ...}}.
-3. Under "workout", provide ONLY real physical activity, mobility, or rest-pacing advice (NEVER diet or food advice).
-4. Under "recommended_specialist", pick the best match from: Cardiology, Dermatology, Gastroenterology, Neurology, Orthopedics, Pulmonology, Endocrinology, Nephrology, Urology, ENT / Otolaryngology, Ophthalmology, Psychiatry, Obstetrics & Gynecology, Rheumatology, Hematology, General Medicine.
+3. Keep all JSON keys strictly in English. Write all descriptive string values ("disease", "description", "common_symptoms", "precautions", "medications", "diet", "workout", "red_flags") in natural, patient-friendly {target_lang_label}.
+4. Under "workout", provide ONLY real physical activity, mobility, or rest-pacing advice (NEVER diet or food advice).
+5. Under "recommended_specialist", ALWAYS keep the exact English specialty from: Cardiology, Dermatology, Gastroenterology, Neurology, Orthopedics, Pulmonology, Endocrinology, Nephrology, Urology, ENT / Otolaryngology, Ophthalmology, Psychiatry, Obstetrics & Gynecology, Rheumatology, Hematology, General Medicine.
 
 Return exact JSON:
 {{
   "is_valid_condition": true,
-  "disease": "Canonical Condition Name",
-  "description": "2-3 sentence clear medical explanation covering what it is and common causes.",
+  "disease": "Canonical Condition Name in {target_lang_label}",
+  "description": "2-3 sentence clear medical explanation in {target_lang_label}.",
   "common_symptoms": ["Symptom 1", "Symptom 2", "Symptom 3", "Symptom 4", "Symptom 5"],
   "precautions": ["Precaution 1", "Precaution 2", "Precaution 3", "Precaution 4"],
   "medications": ["Medication class / example 1 (with safety note)", "Option 2", "Option 3"],
@@ -306,7 +340,7 @@ Return exact JSON:
             )
             payload = json.loads(completion.choices[0].message.content or "{}")
             if not payload.get("is_valid_condition") or not payload.get("disease"):
-                self._disease_search_cache[q_lower] = []
+                self._disease_search_cache[cache_key] = []
                 return []
 
             specialist = map_taxonomy_to_specialization(
@@ -324,17 +358,73 @@ Return exact JSON:
                 "red_flags": [str(x) for x in (payload.get("red_flags") or [])[:5]],
                 "recommended_specialist": specialist,
                 "recommended_drugs": self._lookup_recommended_drugs(
-                    condition_name=str(payload["disease"]),
+                    condition_name=q_clean,
                     symptoms=[str(x) for x in (payload.get("common_symptoms") or [])[:6]],
                     medication_hints=[str(x) for x in (payload.get("medications") or [])[:6]],
                     limit=5,
                 ),
             }
-            self._disease_search_cache[q_lower] = [ai_entry]
+            self._disease_search_cache[cache_key] = [ai_entry]
             return [ai_entry]
         except Exception as exc:
             logger.warning("Universal AI disease search failed for '%s': %s", q_clean, exc)
             return []
+
+    def _translate_disease_entries(self, entries: List[Dict[str, Any]], language: str) -> List[Dict[str, Any]]:
+        api_key = (os.environ.get("GROQ_API_KEY") or "").strip()
+        if not api_key or language not in LANGUAGE_LABELS or language == "en":
+            return entries
+        target_lang = LANGUAGE_LABELS[language]
+        try:
+            from groq import Groq
+            client = Groq(api_key=api_key, timeout=10.0)
+            model_name = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+            compact = [
+                {
+                    "disease": e["disease"],
+                    "description": e["description"],
+                    "precautions": e.get("precautions", []),
+                    "medications": e.get("medications", []),
+                    "diet": e.get("diet", []),
+                    "workout": e.get("workout", []),
+                    "red_flags": e.get("red_flags", []),
+                }
+                for e in entries[:3]
+            ]
+            resp = self._groq_json_chat(
+                client=client,
+                primary_model=model_name,
+                temperature=0.1,
+                max_tokens=2000,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"Translate all JSON string values into natural, patient-friendly {target_lang}. Keep JSON keys in English.",
+                    },
+                    {"role": "user", "content": json.dumps({"items": compact})},
+                ],
+            )
+            translated_items = json.loads(resp.choices[0].message.content or "{}").get("items") or []
+            merged: List[Dict[str, Any]] = []
+            for idx, orig in enumerate(entries):
+                if idx < len(translated_items) and isinstance(translated_items[idx], dict):
+                    tr = translated_items[idx]
+                    merged.append({
+                        **orig,
+                        "disease": str(tr.get("disease") or orig["disease"]),
+                        "description": str(tr.get("description") or orig["description"]),
+                        "precautions": [str(x) for x in (tr.get("precautions") or orig["precautions"])],
+                        "medications": [str(x) for x in (tr.get("medications") or orig["medications"])],
+                        "diet": [str(x) for x in (tr.get("diet") or orig["diet"])],
+                        "workout": [str(x) for x in (tr.get("workout") or orig["workout"])],
+                        "red_flags": [str(x) for x in (tr.get("red_flags") or orig.get("red_flags", []))],
+                    })
+                else:
+                    merged.append(orig)
+            return merged
+        except Exception as exc:
+            logger.warning("Failed to translate disease search results to %s: %s", language, exc)
+            return entries
 
     def generate_follow_ups(
         self,
@@ -342,8 +432,11 @@ Return exact JSON:
         age: Optional[int] = None,
         sex: str = "",
         duration_days: Optional[int] = None,
+        language: str = "en",
     ) -> List[Dict[str, Any]]:
         """Generate 2–3 targeted clinical follow-up questions for sparse inputs."""
+        lang = language if language in LANGUAGE_LABELS else "en"
+        target_lang_label = LANGUAGE_LABELS[lang]
         disease_svc = ServiceRegistry.get_disease_service()
         cleaned = []
         for s in symptoms:
@@ -361,8 +454,10 @@ Return exact JSON:
                 prompt = (
                     f"Patient symptoms: {', '.join(cleaned)}. "
                     f"Age: {age or 'unspecified'}, Sex: {sex or 'unspecified'}, Duration: {duration_days or 'unspecified'} days.\n"
+                    f"Target Language: {target_lang_label}.\n"
                     "Generate 3 concise, high-value medical triage follow-up questions to refine possible causes "
-                    "and check red flags. Return ONLY JSON: "
+                    f"and check red flags. Keep JSON keys in English ('questions', 'id', 'question', 'options'), "
+                    f"and write 'question' and 'options' in natural {target_lang_label}. Return ONLY JSON: "
                     '{"questions": [{"id": "q1", "question": "...", "options": ["...", "...", "..."]}]}'
                 )
                 resp = self._groq_json_chat(
@@ -510,7 +605,10 @@ Return exact JSON:
         severity: str = "moderate",
         follow_up_answers: Optional[Dict[str, str]] = None,
         notes: str = "",
+        language: str = "en",
     ) -> Dict[str, Any]:
+        lang = language if language in LANGUAGE_LABELS else "en"
+        target_lang_label = LANGUAGE_LABELS[lang]
         disease_svc = ServiceRegistry.get_disease_service()
         follow_up_answers = follow_up_answers or {}
 
@@ -563,6 +661,7 @@ Return exact JSON:
                 rf_str = ", ".join(f"{c['disease']} ({c['confidence']}%)" for c in rf_candidates[:4]) or "None"
 
                 user_prompt = f"""Evaluate this patient presentation carefully and return ONLY valid JSON:
+- Target Output Language: {target_lang_label}
 - Symptoms: {', '.join(cleaned_symptoms)}
 - Patient Age: {age or 'Not provided'}
 - Sex: {sex or 'Not provided'}
@@ -575,8 +674,9 @@ Return exact JSON:
 Important clinical instructions:
 1. Do NOT blindly trust sparse RandomForest artifacts (e.g., never output AIDS, Brain Hemorrhage, or Hemorrhoids from mild/isolated symptoms like fever or headache alone).
 2. Output realistic common primary-care/specialist differentials sorted by clinical likelihood.
-3. Under "exercises", provide ONLY real physical activity, mobility, or rest-pacing advice (NEVER diet or hydration advice).
-4. Under "recommended_specialist", pick the best match from: Cardiology, Dermatology, Gastroenterology, Neurology, Orthopedics, Pulmonology, Endocrinology, Nephrology, Urology, ENT / Otolaryngology, Ophthalmology, Psychiatry, Obstetrics & Gynecology, Rheumatology, Hematology, General Medicine.
+3. Keep all JSON keys strictly in English. Write all patient-facing text values ("primary_assessment", "description", "differentials[].disease", "differentials[].reasoning", "triage_reasoning", "red_flags", "precautions", "medications", "diet", "exercises", "specialist_reason") in natural, patient-friendly {target_lang_label}.
+4. Under "exercises", provide ONLY real physical activity, mobility, or rest-pacing advice (NEVER diet or hydration advice).
+5. Under "recommended_specialist", ALWAYS keep the exact English specialty name from: Cardiology, Dermatology, Gastroenterology, Neurology, Orthopedics, Pulmonology, Endocrinology, Nephrology, Urology, ENT / Otolaryngology, Ophthalmology, Psychiatry, Obstetrics & Gynecology, Rheumatology, Hematology, General Medicine.
 
 Return exact JSON schema:
 {{
@@ -631,11 +731,7 @@ Return exact JSON schema:
             if base_triage["triage_level"] == "high":
                 triage_level = "high"
 
-            label_map = {
-                "low": "Low Risk — Home Care",
-                "moderate": "Moderate — Consult Doctor Within 24h",
-                "high": "High Risk — Urgent Care",
-            }
+            label_map = TRIAGE_LABELS_I18N.get(lang, TRIAGE_LABELS_I18N["en"])
 
             def _parse_confidence(raw_val: Any, default: float = 20.0) -> float:
                 if isinstance(raw_val, (int, float)):

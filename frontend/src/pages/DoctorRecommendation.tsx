@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   UserRoundCheck,
   Stethoscope,
@@ -49,6 +50,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 export const DoctorRecommendation: React.FC = () => {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
 
   // Patient clinical inputs & preferences
@@ -317,15 +319,15 @@ export const DoctorRecommendation: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <Badge variant="default" className="gap-1">
               <UserRoundCheck className="h-3.5 w-3.5" />
-              Explainable AI · Semantic Recommender
+              {t('doctors.badge')}
             </Badge>
-            <Badge variant="outline">Non-Diagnostic Clinical Navigation</Badge>
+            <Badge variant="outline">{t('doctors.nonDiagnosticBadge')}</Badge>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            AI Doctor Recommendation System
+            {t('doctors.title')}
           </h1>
           <p className="mt-1 text-sm sm:text-base text-muted-foreground max-w-2xl">
-            Matches your symptoms, medical reports, budget, location, and verified patient reviews with transparent, explainable scoring.
+            {t('doctors.subtitle')}
           </p>
         </div>
 
@@ -336,7 +338,7 @@ export const DoctorRecommendation: React.FC = () => {
           className="gap-2 shrink-0"
         >
           <Database className="h-4 w-4 text-primary" />
-          Provider Registry & Import
+          {t('doctors.manageData')}
         </Button>
       </div>
 
@@ -345,10 +347,10 @@ export const DoctorRecommendation: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
-            Patient Symptoms, Medical Report & Preferences
+            {t('doctors.formTitle')}
           </CardTitle>
           <CardDescription>
-            Provide any combination of symptoms, an optional medical report, and your budget or location preferences. Missing fields are handled gracefully.
+            {t('doctors.formDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -359,9 +361,9 @@ export const DoctorRecommendation: React.FC = () => {
               onChange={setSymptoms}
               availableOptions={symptomsData?.results || []}
               placeholder={
-                isLoadingSymptoms ? 'Loading clinical symptoms...' : 'Type symptoms (e.g., chest pain, back pain, skin rash)...'
+                isLoadingSymptoms ? 'Loading clinical symptoms...' : t('doctors.symptomsPlaceholder')
               }
-              label="1. Patient Symptoms"
+              label={t('doctors.symptomsLabel')}
               helperText="Select from standardized symptoms or type custom complaints and press Enter."
             />
 
@@ -383,7 +385,7 @@ export const DoctorRecommendation: React.FC = () => {
             </div>
 
             <Textarea
-              label="Additional Symptom Details (optional)"
+              label={t('doctors.notesLabel')}
               value={symptomNotes}
               onChange={(e) => setSymptomNotes(e.target.value)}
               placeholder="Describe duration, triggers, severity, or specific concerns (e.g., 'sharp lower back pain radiating to leg for 5 days')..."
@@ -397,10 +399,10 @@ export const DoctorRecommendation: React.FC = () => {
               <div>
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <FileUp className="h-4 w-4 text-primary" />
-                  2. Medical Report (Optional)
+                  {t('doctors.reportTitle')}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Upload PDF, TXT, CSV, JSON, or report images (PNG/JPG) for clinical term & biomarker extraction.
+                  {t('doctors.reportDesc')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -425,7 +427,7 @@ export const DoctorRecommendation: React.FC = () => {
                   className="gap-1.5"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  {reportFile ? 'Change File' : 'Upload Report'}
+                  {reportFile ? t('doctors.changeFile') : t('doctors.uploadReport')}
                 </Button>
                 {(reportFile || reportText.trim()) && (
                   <Button
@@ -435,7 +437,7 @@ export const DoctorRecommendation: React.FC = () => {
                     onClick={() => analyzeReportMutation.mutate({ file: reportFile, text: reportText })}
                     isLoading={analyzeReportMutation.isPending}
                   >
-                    Extract Terms
+                    {t('doctors.extractTerms')}
                   </Button>
                 )}
               </div>
@@ -515,14 +517,14 @@ export const DoctorRecommendation: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-foreground">
-                3. Preferred Specialization
+                {t('doctors.specializationLabel')}
               </label>
               <select
                 value={preferredSpecialization}
                 onChange={(e) => setPreferredSpecialization(e.target.value)}
                 className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                <option value="">Auto-match from symptoms</option>
+                <option value="">{t('doctors.autoMatchSpec')}</option>
                 {specCatalog?.results.map((s) => (
                   <option key={s.name} value={s.name}>
                     {s.name}
@@ -532,7 +534,7 @@ export const DoctorRecommendation: React.FC = () => {
             </div>
 
             <Input
-              label="4. Max Consultation Fee"
+              label={t('doctors.maxFeeLabel')}
               type="number"
               min="0"
               step="1"
@@ -543,7 +545,7 @@ export const DoctorRecommendation: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-foreground">
-                5. Patient Location
+                {t('doctors.locationLabel')}
               </label>
               <div className="flex gap-1.5">
                 <Input
@@ -570,7 +572,7 @@ export const DoctorRecommendation: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-foreground">Max Distance</label>
+                <label className="block text-sm font-medium text-foreground">{t('doctors.maxDistanceLabel')}</label>
                 <select
                   value={preferredDistanceKm}
                   onChange={(e) => setPreferredDistanceKm(e.target.value)}
@@ -584,7 +586,7 @@ export const DoctorRecommendation: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-foreground">Min Rating</label>
+                <label className="block text-sm font-medium text-foreground">{t('doctors.minRatingLabel')}</label>
                 <select
                   value={minVerifiedRating}
                   onChange={(e) => setMinVerifiedRating(e.target.value)}
@@ -608,7 +610,7 @@ export const DoctorRecommendation: React.FC = () => {
                 className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
               />
               <span>
-                Fetch live local doctors &amp; ratings (Google Places primary, OpenStreetMap / NPI fallback)
+                {t('doctors.syncCheckbox')}
               </span>
             </label>
 
@@ -620,7 +622,7 @@ export const DoctorRecommendation: React.FC = () => {
               className="gap-2 w-full sm:w-auto"
             >
               <Stethoscope className="h-5 w-5" />
-              Find Recommended Doctors
+              {t('doctors.findDoctorsBtn')}
             </Button>
           </div>
         </CardContent>
@@ -657,7 +659,7 @@ export const DoctorRecommendation: React.FC = () => {
             <CardHeader className="pb-3">
               <CardTitle className="text-base sm:text-lg flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-primary" />
-                AI-Identified Relevant Specializations
+                {t('doctors.aiSpecsTitle')}
               </CardTitle>
               <CardDescription>
                 Derived using semantic clinical embeddings, TF-IDF similarity, and symptom/report alignment (without diagnosing any condition).
@@ -717,7 +719,7 @@ export const DoctorRecommendation: React.FC = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg sm:text-xl font-bold text-foreground">
-                Ranked Doctor Recommendations ({recommendationData.returned_count})
+                {t('doctors.rankedTitle')} ({recommendationData.returned_count})
               </h2>
               <span className="text-xs text-muted-foreground">
                 Evaluated {recommendationData.total_profiles_evaluated} verified/cached provider profile(s)

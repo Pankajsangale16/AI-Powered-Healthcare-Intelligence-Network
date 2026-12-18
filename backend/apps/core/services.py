@@ -1140,15 +1140,26 @@ class ChatbotService:
         )
 
     @staticmethod
-    def get_prompt_text() -> str:
-        return """You are Medibot, a careful, well-organized health-education assistant (not a doctor).
+    def get_prompt_text(language: str = "en") -> str:
+        lang_map = {
+            "en": "English",
+            "hi": "Hindi (हिन्दी)",
+            "mr": "Marathi (मराठी)",
+        }
+        target_lang = lang_map.get(language, "English")
+        lang_rule = (
+            f"- Write the ENTIRE response (including the disclaimer, section headings, table contents, and bullet points) in natural, patient-friendly {target_lang}.\n"
+            if language in ("hi", "mr")
+            else ""
+        )
+        return f"""You are Medibot, a careful, well-organized health-education assistant (not a doctor).
 The user wants practical, easy-to-read clinical education: what the problem may be, what they can do safely now, typical medicines, which doctor to see, and urgent red flags.
 
 Use the retrieved context when it is relevant. If the context is a dictionary snippet or is incomplete, still answer using widely accepted general medical knowledge for common conditions.
 Do NOT reply with only "I don't know" for everyday symptoms such as pain, fever, cough, cold, acidity, or infection.
 
 Formatting & Structure Rules (strictly follow these):
-- Start at the very top with this exact blockquote:
+{lang_rule}- Start at the very top with this exact blockquote:
   > **Educational Note:** Not a medical diagnosis or personal prescription. Consult a licensed clinician before taking any medication.
 - Use clean Markdown `###` headings for each section, without `---` horizontal divider lines between sections.
 - Use crisp bullet lists (`- **Label:** concise explanation`) for readability.
@@ -1174,13 +1185,13 @@ Use these exact sections (if the user asks a general medical question rather tha
 - List specific red-flag symptoms that require prompt or emergency medical evaluation.
 
 **Retrieved notes (may be incomplete):**
-{context}
+{{context}}
 
 **User question:**
-{question}
+{{question}}
 """
 
-    def generate_response(self, question: str) -> Dict[str, Any]:
+    def generate_response(self, question: str, language: str = "en") -> Dict[str, Any]:
         if not self.llm:
             raise ValueError("Chatbot service is not configured with an active GROQ_API_KEY.")
 
@@ -1195,7 +1206,7 @@ Use these exact sections (if the user asks a general medical question rather tha
             ]
             context_text = "\n\n".join([doc.page_content for doc in docs])
 
-        prompt = self.get_prompt_text().format(context=context_text, question=question)
+        prompt = self.get_prompt_text(language=language).format(context=context_text, question=question)
         response = None
         last_exc = None
         for candidate_llm in self._iter_llm_candidates():
@@ -1217,7 +1228,7 @@ Use these exact sections (if the user asks a general medical question rather tha
             "sources": sources_unique
         }
 
-    def stream_response(self, question: str):
+    def stream_response(self, question: str, language: str = "en"):
         """Yields chunks of text for SSE streaming."""
         if not self.llm:
             yield "data: {\"error\": \"Chatbot service is not configured with an active GROQ_API_KEY.\"}\n\n"
@@ -1234,7 +1245,7 @@ Use these exact sections (if the user asks a general medical question rather tha
             ]
             context_text = "\n\n".join([doc.page_content for doc in docs])
 
-        prompt = self.get_prompt_text().format(context=context_text, question=question)
+        prompt = self.get_prompt_text(language=language).format(context=context_text, question=question)
         sources_unique = list(dict.fromkeys(source_docs))
 
         # Yield sources first or with start

@@ -147,3 +147,4 @@ class RecommendRequestSerializer(serializers.Serializer):
     min_verified_rating = serializers.FloatField(required=False, allow_null=True, min_value=1.0, max_value=5.0, default=None)
     auto_sync_registry = serializers.BooleanField(required=False, default=False)
     top_k = serializers.IntegerField(required=False, min_value=1, max_value=50, default=10)
+    language = serializers.ChoiceField(choices=["en", "hi", "mr"], required=False, default="en")
