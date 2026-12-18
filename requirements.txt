@@ -81,12 +81,9 @@ marshmallow==3.26.1
 dataclasses-json==0.6.7
 orjson==3.10.18
 
-# Visualization & Legacy Streamlit UI
-streamlit==1.46.1
-altair==5.5.0
-plotly==6.2.0
-pydeck==0.9.1
+# Visualization & Image Helpers
 pillow==11.3.0
+plotly==6.2.0
 pyarrow==20.0.0
 Pygments==2.21.0
 networkx==3.5
@@ -99,3 +96,7 @@ typing_extensions==4.14.1
 filelock==3.18.0
 packaging==24.2
 watchdog==6.0.0
+
+# Medical Report Parsing & OCR (Doctor Recommendation)
+pypdf==7.4.0
+rapidocr-onnxruntime==1.4.4

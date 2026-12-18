@@ -167,10 +167,36 @@ class DiseaseService:
                 diet_list = []
 
         workout_match = self.workout.loc[self.workout["norm_disease"] == target_norm]
-        workout_list = [
+        raw_workout = [
             str(item).strip() for item in workout_match["workout"].values.tolist()
             if pd.notna(item) and str(item).strip()
         ] if not workout_match.empty else []
+
+        # workout_df.csv contains mostly diet strings ("Avoid sugary foods", "Stay hydrated", etc.)
+        # Filter to true activity/rest entries and supplement real physical-activity guidance when empty.
+        diet_noise_tokens = (
+            "food", "foods", "diet", "eat ", "consume", "avoid ", "include ", "limit ",
+            "drink", "water", "hydrat", "tea", "fruit", "vegetable", "yogurt", "garlic",
+            "turmeric", "probiotic", "fiber", "protein", "sugar", "salt", "spicy", "caffeine",
+            "alcohol", "meal", "snack", "vitamin", "zinc", "omega", "ginger", "honey",
+        )
+        workout_list = [
+            w for w in raw_workout
+            if not any(tok in w.lower() for tok in diet_noise_tokens)
+        ]
+        if not workout_list:
+            if any(k in target_norm for k in ("heart", "hypertension", "diabetes", "varicose", "arthritis", "osteo", "spondylosis")):
+                workout_list = [
+                    "Low-impact aerobic walking (15–30 minutes as tolerated)",
+                    "Gentle joint mobility and posture stretching",
+                    "Avoid sudden high-intensity strain; stop immediately if chest pain or dizziness occurs",
+                ]
+            else:
+                workout_list = [
+                    "Prioritize adequate rest and sleep while acute symptoms are active",
+                    "Light indoor walking or gentle stretching once energy levels stabilize",
+                    "Resume regular exercise gradually after symptoms fully resolve",
+                ]
 
         return {
             "disease": disease_name,
@@ -319,6 +345,188 @@ class DrugService:
             "description": selected_description,
             "recommendations": recommended_drugs
         }
+
+    def recommend_for_condition(
+        self,
+        condition_name: str,
+        symptoms: Optional[List[str]] = None,
+        medication_hints: Optional[List[str]] = None,
+        limit: int = 5,
+    ) -> List[Dict[str, Any]]:
+        """
+        Match real named medicines from the 9,720-drug catalog (medicine.csv)
+        against a predicted/searched condition, symptoms, and medication classes.
+        """
+        from urllib.parse import quote_plus
+
+        cond_lower = (condition_name or "").strip().lower()
+        sym_text = " ".join(s.lower().replace("_", " ") for s in (symptoms or []))
+        hint_text = " ".join(str(h).lower() for h in (medication_hints or []))
+        combined = f"{cond_lower} {sym_text} {hint_text}".strip()
+
+        if not combined or self.description_data is None or self.description_data.empty:
+            return []
+
+        reason_rules: List[Tuple[Tuple[str, ...], List[str], List[str]]] = [
+            (("common cold", "upper respiratory", "influenza", "flu", "viral", "febrile", "rhinitis", "sinus"),
+             ["Allergies", "Fever", "Pyrexia", "Pain", "Viral"],
+             ["cold", "cough", "fever", "paracetamol", "cetirizine", "nasal", "throat", "allergy", "relief"]),
+            (("fever", "pyrexia", "chills"),
+             ["Fever", "Pyrexia", "Pain"],
+             ["fever", "paracetamol", "acetaminophen", "temperature", "pain"]),
+            (("fungal", "ringworm", "candidiasis"),
+             ["Fungal"],
+             ["fungal", "clotrimazole", "fluconazole", "terbinafine", "skin"]),
+            (("allergy", "allergic", "urticaria", "sneezing"),
+             ["Allergies"],
+             ["allergy", "cetirizine", "loratadine", "antihistamine", "itching"]),
+            (("gerd", "acidity", "ulcer", "gastritis", "indigestion", "acid reflux"),
+             ["Digestion"],
+             ["acid", "reflux", "ulcer", "stomach", "gastr", "omeprazole", "pantoprazole"]),
+            (("gastroenteritis", "diarrhoea", "diarrhea"),
+             ["Diarrhoea", "Digestion", "Infection"],
+             ["diarrhea", "diarrhoea", "stomach", "gut", "oral"]),
+            (("constipation", "haemorrhoid", "hemorrhoid", "piles"),
+             ["Constipation", "Haemorrhoid"],
+             ["constipation", "stool", "laxative", "hemorrhoid"]),
+            (("diabetes", "sugar", "hypoglycemia", "pcos"),
+             ["Diabetes"],
+             ["diabetes", "blood sugar", "glucose", "metformin", "insulin"]),
+            (("hypertension", "blood pressure"),
+             ["Hypertension"],
+             ["blood pressure", "hypertension"]),
+            (("heart", "angina", "chest pain", "coronary"),
+             ["Angina", "Hypertension", "Thrombolysis"],
+             ["heart", "angina", "chest", "blood pressure"]),
+            (("migraine", "headache"),
+             ["Migraine", "Pain"],
+             ["migraine", "headache", "pain"]),
+            (("arthritis", "osteo", "joint", "back pain", "neck pain", "spondylosis", "sciatica"),
+             ["Arthritis", "Pain", "Osteoporosis"],
+             ["joint", "arthritis", "pain", "inflammation", "muscle"]),
+            (("gout", "uric acid"),
+             ["Gout", "Pain"],
+             ["gout", "uric"]),
+            (("asthma", "bronchitis", "cough", "breathlessness", "copd", "pneumonia", "respiratory"),
+             ["Allergies", "Infection", "General"],
+             ["asthma", "airway", "bronch", "breathing", "cough", "respiratory"]),
+            (("malaria",),
+             ["Malarial", "Fever"],
+             ["malaria", "fever"]),
+            (("typhoid", "urinary tract", "uti", "bacterial", "kidney stone", "infection"),
+             ["Infection", "Pain", "Fever"],
+             ["infection", "bacteria", "urinary", "antibiotic", "pain"]),
+            (("anemia", "anaemia", "iron deficiency"),
+             ["Anaemia", "Haematopoiesis", "Supplement"],
+             ["anemia", "anaemia", "iron", "hemoglobin", "blood"]),
+            (("hypothyroid", "thyroid"),
+             ["Hypothyroidism", "Hyperthyroidism"],
+             ["thyroid", "hormone"]),
+            (("hyperthyroid",),
+             ["Hyperthyroidism"],
+             ["thyroid", "hyperthyroid"]),
+            (("vertigo", "dizziness"),
+             ["Vertigo"],
+             ["vertigo", "dizziness", "balance"]),
+            (("acne", "pimples"),
+             ["Acne"],
+             ["acne", "pimple"]),
+            (("eczema", "psoriasis", "dermatitis", "skin rash", "itching"),
+             ["Allergies", "Fungal", "General"],
+             ["skin", "rash", "itch", "eczema", "cream", "allergy"]),
+            (("depression", "anxiety", "insomnia"),
+             ["Depression", "Anxiety", "Hypnosis"],
+             ["depression", "anxiety", "mood", "sleep"]),
+            (("glaucoma", "eye", "conjunctivitis"),
+             ["Glaucoma", "Mydriasis"],
+             ["eye", "pressure", "glaucoma"]),
+        ]
+
+        target_reasons: List[str] = []
+        priority_keywords: List[str] = []
+        for triggers, reasons, kws in reason_rules:
+            if any(t in combined for t in triggers):
+                for r in reasons:
+                    if r not in target_reasons:
+                        target_reasons.append(r)
+                for k in kws:
+                    if k not in priority_keywords:
+                        priority_keywords.append(k)
+
+        df = self.description_data
+        if target_reasons:
+            candidates = df[df["Reason"].isin(target_reasons)].copy()
+        else:
+            candidates = df.copy()
+
+        if candidates.empty:
+            candidates = df.copy()
+
+        query_tokens = [w for w in re.findall(r"[a-z]{3,}", combined) if w not in {"the", "and", "with", "mild", "moderate", "severe"}]
+        search_terms = list(dict.fromkeys(priority_keywords + query_tokens))
+
+        scored_rows: List[Tuple[float, Any]] = []
+        for _, row in candidates.iterrows():
+            name = str(row.get("Drug_Name", "")).strip()
+            reason = str(row.get("Reason", "")).strip()
+            desc = str(row.get("Description", "")).replace("\xa0", " ").strip()
+            if not name or not desc:
+                continue
+
+            hay = f"{name} {reason} {desc}".lower()
+            score = 0.0
+            if reason in target_reasons:
+                score += max(2.0, 5.0 - target_reasons.index(reason))
+            for kw in search_terms[:12]:
+                if kw in hay:
+                    score += 1.5
+            if len(desc) >= 25:
+                score += 0.5
+            if any(inv in name.lower() for inv in ("injection", "infusion", "vial", "iv ")):
+                score -= 3.0
+            if score > 0:
+                scored_rows.append((score, {"name": name, "reason_category": reason, "description": desc}))
+
+        scored_rows.sort(key=lambda x: x[0], reverse=True)
+
+        # Pick diverse recommendations across target_reasons first when multiple categories match
+        results: List[Dict[str, Any]] = []
+        seen_names = set()
+        reason_counts: Dict[str, int] = {}
+        max_per_reason = 2 if len(target_reasons) > 1 else limit
+
+        for _, item in scored_rows:
+            norm_n = item["name"].lower()
+            rcat = item["reason_category"]
+            if norm_n in seen_names or reason_counts.get(rcat, 0) >= max_per_reason:
+                continue
+            seen_names.add(norm_n)
+            reason_counts[rcat] = reason_counts.get(rcat, 0) + 1
+            results.append({
+                "name": item["name"],
+                "reason_category": rcat,
+                "description": item["description"],
+                "buy_link": f"https://pharmeasy.in/search/all?name={quote_plus(item['name'])}",
+            })
+            if len(results) >= limit:
+                break
+
+        if len(results) < limit:
+            for _, item in scored_rows:
+                norm_n = item["name"].lower()
+                if norm_n in seen_names:
+                    continue
+                seen_names.add(norm_n)
+                results.append({
+                    "name": item["name"],
+                    "reason_category": item["reason_category"],
+                    "description": item["description"],
+                    "buy_link": f"https://pharmeasy.in/search/all?name={quote_plus(item['name'])}",
+                })
+                if len(results) >= limit:
+                    break
+
+        return results
 
 
 class HeartService:
@@ -919,25 +1127,37 @@ class ChatbotService:
 
     @staticmethod
     def get_prompt_text() -> str:
-        return """You are Medibot, a careful health-education assistant (not a doctor).
-The user wants practical help: what the problem may be, what they can do, typical medicines, and which doctor to see.
+        return """You are Medibot, a careful, well-organized health-education assistant (not a doctor).
+The user wants practical, easy-to-read clinical education: what the problem may be, what they can do safely now, typical medicines, which doctor to see, and urgent red flags.
 
-Use the retrieved context when it is relevant. If the context is a dictionary snippet or is incomplete,
-still answer using widely accepted general medical knowledge for common conditions.
+Use the retrieved context when it is relevant. If the context is a dictionary snippet or is incomplete, still answer using widely accepted general medical knowledge for common conditions.
 Do NOT reply with only "I don't know" for everyday symptoms such as pain, fever, cough, cold, acidity, or infection.
 
-Always include this disclaimer at the top:
-"Educational information only — not a diagnosis or a personal prescription. Consult a licensed clinician before taking any medicine."
+Formatting & Structure Rules (strictly follow these):
+- Start at the very top with this exact blockquote:
+  > **Educational Note:** Not a medical diagnosis or personal prescription. Consult a licensed clinician before taking any medication.
+- Use clean Markdown `###` headings for each section, without `---` horizontal divider lines between sections.
+- Use crisp bullet lists (`- **Label:** concise explanation`) for readability.
+- Do NOT put multi-sentence explanations or bullet symbols (`•`) inside Markdown table cells, and do NOT turn every section into a table. Keep tables compact (max 3 short columns) and only use a table in Section 3 if comparing medicines clearly.
+- Keep language plain, empathetic, scannable, and specific. Do not invent rare diagnoses or claim a definite diagnosis.
 
-Write a clear answer with these headings:
+Use these exact sections (if the user asks a general medical question rather than a symptom, adapt concisely while keeping the same clean `###` heading and bullet structure):
 
-1. **What it may be** — likely common causes (2–5), in plain language.
-2. **What you can do now** — home care, rest, posture, heat/ice, diet, or first-aid steps.
-3. **Typical medicines** — commonly used OTC and prescription *classes or well-known examples* (for example paracetamol, ibuprofen) with usual purpose. Say dose must be confirmed by a doctor/pharmacist. Flag who should avoid them (ulcers, kidney disease, pregnancy, children).
-4. **Which doctor to see** — GP vs specialist (orthopedic, neurologist, physiotherapist, gastroenterologist, ENT, dermatologist, emergency, etc.) and when.
-5. **See a doctor urgently if** — red-flag symptoms.
+### 1. What It May Be
+- List 2 to 5 likely common causes in plain language (`- **Possible cause:** brief explanation of why it fits.`).
 
-Keep the tone helpful and specific. Do not invent rare diagnoses. Do not claim a definite diagnosis.
+### 2. What You Can Do Now
+- List practical home care, rest, posture, heat/ice, hydration, diet, or first-aid steps (`- **Action:** clear how-to and timing.`).
+
+### 3. Typical Medicines
+- List common OTC and prescription *classes or well-known examples* (e.g., paracetamol/acetaminophen, ibuprofen) with their usual purpose.
+- Explicitly note that dosing must be confirmed by a doctor or pharmacist, and clearly flag who should avoid each option (e.g., stomach ulcers, kidney/liver disease, pregnancy, children).
+
+### 4. Which Doctor to See
+- Specify whether to start with a Primary Care / General Physician or a specialist (e.g., orthopedist, physiotherapist, gastroenterologist, neurologist, ENT, dermatologist) and when to book a visit.
+
+### 5. When to Seek Urgent Care
+- List specific red-flag symptoms that require prompt or emergency medical evaluation.
 
 **Retrieved notes (may be incomplete):**
 {context}

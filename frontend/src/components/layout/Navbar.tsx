@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { Activity, Stethoscope, Pill, Heart, MessageSquare, Sun, Moon, Menu, X, ShieldAlert } from 'lucide-react';
+import { Activity, Stethoscope, Pill, Heart, UserRoundCheck, MessageSquare, Sun, Moon, Menu, X } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +9,7 @@ export const navItems = [
   { path: '/disease', label: 'Disease Prediction', icon: Stethoscope },
   { path: '/drugs', label: 'Drug Recommendation', icon: Pill },
   { path: '/heart', label: 'Heart Risk', icon: Heart },
+  { path: '/doctors', label: 'Find Doctor', icon: UserRoundCheck },
   { path: '/medibot', label: 'Medibot AI', icon: MessageSquare },
 ];
 

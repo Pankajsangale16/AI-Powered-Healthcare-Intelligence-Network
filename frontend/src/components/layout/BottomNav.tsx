@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Activity, Stethoscope, Pill, Heart, MessageSquare } from 'lucide-react';
+import { Activity, Stethoscope, Pill, Heart, UserRoundCheck, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const bottomTabs = [
@@ -8,6 +8,7 @@ export const bottomTabs = [
   { path: '/disease', label: 'Disease', icon: Stethoscope },
   { path: '/drugs', label: 'Drugs', icon: Pill },
   { path: '/heart', label: 'Heart', icon: Heart },
+  { path: '/doctors', label: 'Doctors', icon: UserRoundCheck },
   { path: '/medibot', label: 'Medibot', icon: MessageSquare },
 ];
 

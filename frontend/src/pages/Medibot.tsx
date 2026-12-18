@@ -29,13 +29,14 @@ const INITIAL_MESSAGES: DisplayMessage[] = [
     role: 'assistant',
     content: `Hello! I am **Medibot**, your AI health education assistant.
 
-Describe any symptom or medical inquiry (for example: **back pain**, **fever**, **acidity**, or **skin rash**). I will summarize:
-1. **What it may be** — common possible causes
-2. **What you can do now** — home care & posture/diet
-3. **Typical medicines** — OTC classes & safety warnings
-4. **Which doctor to see** — specialists & urgency flags
+Describe any symptom or medical inquiry (for example: **back pain**, **fever**, **acidity**, or **skin rash**). I will organize the response into clear sections:
+1. **What It May Be** — likely common causes
+2. **What You Can Do Now** — safe home care & posture/diet tips
+3. **Typical Medicines** — OTC classes & safety cautions
+4. **Which Doctor to See** — GP vs specialist guidance
+5. **When to Seek Urgent Care** — red-flag warning signs
 
-*Educational information only — not a personal diagnosis or prescription.*`,
+> **Educational Note:** Informational guidance only — not a personal diagnosis or prescription.`,
   },
 ];
 

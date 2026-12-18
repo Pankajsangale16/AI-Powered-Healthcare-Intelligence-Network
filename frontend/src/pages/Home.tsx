@@ -4,6 +4,7 @@ import {
   Stethoscope,
   Pill,
   Heart,
+  UserRoundCheck,
   MessageSquare,
   ArrowRight,
 } from 'lucide-react';
@@ -148,6 +149,30 @@ export const Home: React.FC = () => {
               <Link to="/medibot">
                 <Button variant="secondary" className="w-full justify-between">
                   <span>Chat with Medibot</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Module 5: AI Doctor Recommendation */}
+          <Card className="hover:border-primary/40 hover:shadow-md transition-all group md:col-span-2">
+            <CardHeader>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500 group-hover:scale-105 transition-transform">
+                  <UserRoundCheck className="h-6 w-6" />
+                </div>
+                <Badge variant="outline">Semantic NLP + Explainable AI</Badge>
+              </div>
+              <CardTitle>AI Doctor Recommendation & Specialist Finder</CardTitle>
+              <CardDescription>
+                Match symptoms, uploaded medical reports (PDF, TXT, CSV, JSON, Image OCR), consultation fees, geographical distance, and verified patient reviews with transparent XAI explanations.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link to="/doctors">
+                <Button variant="secondary" className="w-full justify-between">
+                  <span>Find Recommended Doctors</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>

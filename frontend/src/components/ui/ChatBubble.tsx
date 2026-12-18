@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Bot, User, Copy, Check, ExternalLink } from 'lucide-react';
+import ReactMarkdown, { Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Bot, User, Copy, Check, ExternalLink, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatBubbleProps {
@@ -7,6 +9,13 @@ interface ChatBubbleProps {
   content: string;
   sources?: string[];
   isStreaming?: boolean;
+}
+
+function getHeadingText(children: React.ReactNode): string {
+  return React.Children.toArray(children)
+    .map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
+    .join('')
+    .toLowerCase();
 }
 
 export const ChatBubble: React.FC<ChatBubbleProps> = ({
@@ -25,68 +34,141 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Safe formatting of text with bold, bullet points, headers without dangerous HTML injection
-  const formatMarkdown = (text: string) => {
-    const lines = text.split('\n');
-    return lines.map((line, idx) => {
-      // Heading 1 or 2
-      if (line.startsWith('### ')) {
+  const markdownComponents: Components = {
+    h1: ({ children }) => (
+      <h2 className="text-base sm:text-lg font-bold text-foreground mt-4 first:mt-0 mb-2 pb-1 border-b border-border/60">
+        {children}
+      </h2>
+    ),
+    h2: ({ children }) => (
+      <h3 className="text-base font-bold text-foreground mt-4 first:mt-0 mb-2 pb-1 border-b border-border/60">
+        {children}
+      </h3>
+    ),
+    h3: ({ children }) => {
+      const text = getHeadingText(children);
+      const isUrgent =
+        text.includes('urgent') || text.includes('emergency') || text.includes('red flag');
+      return (
+        <h4
+          className={cn(
+            'flex items-center gap-1.5 text-sm sm:text-[15px] font-bold mt-4 first:mt-0 mb-1.5 pb-1 border-b border-border/50',
+            isUrgent ? 'text-destructive border-destructive/30' : 'text-primary'
+          )}
+        >
+          {isUrgent && <AlertTriangle className="h-4 w-4 shrink-0" />}
+          <span>{children}</span>
+        </h4>
+      );
+    },
+    h4: ({ children }) => (
+      <h5 className="text-sm font-semibold text-foreground mt-3 first:mt-0 mb-1">
+        {children}
+      </h5>
+    ),
+    p: ({ children }) => (
+      <p
+        className={cn(
+          'text-sm leading-relaxed my-1.5 first:mt-0 last:mb-0',
+          isUser ? 'text-primary-foreground' : 'text-card-foreground/95'
+        )}
+      >
+        {children}
+      </p>
+    ),
+    ul: ({ children }) => (
+      <ul className="my-2 space-y-1.5 pl-5 list-disc marker:text-primary text-sm">
+        {children}
+      </ul>
+    ),
+    ol: ({ children }) => (
+      <ol className="my-2 space-y-1.5 pl-5 list-decimal marker:text-primary marker:font-semibold text-sm">
+        {children}
+      </ol>
+    ),
+    li: ({ children }) => (
+      <li className="leading-relaxed pl-0.5 text-card-foreground/95">{children}</li>
+    ),
+    strong: ({ children }) => (
+      <strong
+        className={cn(
+          'font-semibold',
+          isUser ? 'text-primary-foreground' : 'text-foreground'
+        )}
+      >
+        {children}
+      </strong>
+    ),
+    em: ({ children }) => (
+      <em
+        className={cn(
+          'italic',
+          isUser ? 'text-primary-foreground/90' : 'text-muted-foreground'
+        )}
+      >
+        {children}
+      </em>
+    ),
+    blockquote: ({ children }) => (
+      <blockquote className="my-2.5 rounded-r-xl border-l-4 border-primary/70 bg-primary/5 px-3.5 py-2 text-xs sm:text-sm text-muted-foreground">
+        {children}
+      </blockquote>
+    ),
+    hr: () => <hr className="my-3 border-border/60" />,
+    table: ({ children }) => (
+      <div className="my-3 w-full overflow-x-auto rounded-xl border border-border bg-background/40">
+        <table className="w-full border-collapse text-left text-xs sm:text-sm">
+          {children}
+        </table>
+      </div>
+    ),
+    thead: ({ children }) => (
+      <thead className="bg-muted/70 text-foreground border-b border-border">
+        {children}
+      </thead>
+    ),
+    tbody: ({ children }) => (
+      <tbody className="divide-y divide-border/70">{children}</tbody>
+    ),
+    tr: ({ children }) => (
+      <tr className="hover:bg-muted/30 transition-colors">{children}</tr>
+    ),
+    th: ({ children }) => (
+      <th className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
+        {children}
+      </th>
+    ),
+    td: ({ children }) => (
+      <td className="px-3 py-2 align-top leading-relaxed text-card-foreground/90">
+        {children}
+      </td>
+    ),
+    code: ({ className, children }) => {
+      const isBlock = Boolean(className);
+      if (isBlock) {
         return (
-          <h4 key={idx} className="text-base font-bold text-foreground mt-3 mb-1">
-            {line.replace('### ', '')}
-          </h4>
+          <code className="block overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs text-foreground">
+            {children}
+          </code>
         );
-      }
-      if (line.startsWith('## ') || line.startsWith('# ')) {
-        return (
-          <h3 key={idx} className="text-lg font-bold text-foreground mt-4 mb-2">
-            {line.replace(/^#+\s/, '')}
-          </h3>
-        );
-      }
-      // Bullet list item
-      if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
-        const cleanLine = line.trim().replace(/^[-*]\s/, '');
-        return (
-          <li key={idx} className="ml-4 list-disc text-sm my-0.5 leading-relaxed">
-            {renderBoldText(cleanLine)}
-          </li>
-        );
-      }
-      // Numbered list item
-      if (/^\d+\.\s/.test(line.trim())) {
-        const cleanLine = line.trim().replace(/^\d+\.\s/, '');
-        return (
-          <div key={idx} className="flex items-start gap-2 text-sm my-1 leading-relaxed">
-            <span className="font-semibold text-primary">{line.trim().match(/^\d+\./)?.[0]}</span>
-            <span>{renderBoldText(cleanLine)}</span>
-          </div>
-        );
-      }
-      if (!line.trim()) {
-        return <div key={idx} className="h-2" />;
       }
       return (
-        <p key={idx} className="text-sm leading-relaxed my-1">
-          {renderBoldText(line)}
-        </p>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+          {children}
+        </code>
       );
-    });
-  };
-
-  // Helper to safely render **bold** segments
-  const renderBoldText = (text: string) => {
-    const parts = text.split(/(\*\*.*?\*\*)/g);
-    return parts.map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={i} className="font-semibold text-foreground">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return part;
-    });
+    },
+    pre: ({ children }) => <pre className="my-2 overflow-x-auto">{children}</pre>,
+    a: ({ href, children }) => (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline underline-offset-2 hover:opacity-80"
+      >
+        {children}
+      </a>
+    ),
   };
 
   return (
@@ -97,24 +179,35 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
         </div>
       )}
 
-      <div className={cn('flex flex-col space-y-1.5 max-w-[88%] sm:max-w-[80%]', isUser ? 'items-end' : 'items-start')}>
+      <div
+        className={cn(
+          'flex flex-col space-y-1.5 min-w-0 max-w-[92%] sm:max-w-[85%]',
+          isUser ? 'items-end' : 'items-start'
+        )}
+      >
         <div
           className={cn(
-            'relative rounded-2xl px-4 py-3 text-sm shadow-sm transition-all',
+            'relative w-full rounded-2xl px-4 py-3 text-sm shadow-sm transition-all',
             isUser
               ? 'bg-primary text-primary-foreground rounded-br-sm'
               : 'bg-card border border-border text-card-foreground rounded-bl-sm'
           )}
         >
-          <div className="prose prose-sm max-w-none break-words">
-            {formatMarkdown(content)}
+          <div className="max-w-none break-words">
+            {isUser ? (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{content}</p>
+            ) : (
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                {content}
+              </ReactMarkdown>
+            )}
             {isStreaming && (
-              <span className="inline-block h-3.5 w-1.5 animate-pulse bg-primary ml-1" />
+              <span className="inline-block h-3.5 w-1.5 animate-pulse bg-primary ml-1 align-middle" />
             )}
           </div>
 
           {!isUser && content && !isStreaming && (
-            <div className="flex justify-end pt-1 mt-1 border-t border-border/40">
+            <div className="flex justify-end pt-1.5 mt-2 border-t border-border/40">
               <button
                 type="button"
                 onClick={handleCopy}

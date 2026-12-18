@@ -17,6 +17,9 @@ const HeartRiskAssessment = lazy(() =>
   import('@/pages/HeartRiskAssessment').then((m) => ({ default: m.HeartRiskAssessment }))
 );
 const Medibot = lazy(() => import('@/pages/Medibot').then((m) => ({ default: m.Medibot })));
+const DoctorRecommendation = lazy(() =>
+  import('@/pages/DoctorRecommendation').then((m) => ({ default: m.DoctorRecommendation }))
+);
 const NotFound = lazy(() => import('@/pages/NotFound').then((m) => ({ default: m.NotFound })));
 
 const queryClient = new QueryClient({
@@ -51,6 +54,7 @@ export const App: React.FC = () => {
                 <Route path="disease" element={<DiseasePrediction />} />
                 <Route path="drugs" element={<DrugRecommendation />} />
                 <Route path="heart" element={<HeartRiskAssessment />} />
+                <Route path="doctors" element={<DoctorRecommendation />} />
                 <Route path="medibot" element={<Medibot />} />
 
                 {/* Streamlit Legacy Route Redirects */}

@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'apps.drugs',
     'apps.heart',
     'apps.chatbot',
+    'apps.doctors',
 ]
 
 MIDDLEWARE = [

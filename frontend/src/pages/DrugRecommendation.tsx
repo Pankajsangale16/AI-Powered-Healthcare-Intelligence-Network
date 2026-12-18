@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   Pill,
@@ -20,9 +21,11 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 
 export const DrugRecommendation: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialMed = searchParams.get('medicine') || '';
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedMedicine, setSelectedMedicine] = useState<string>('');
+  const [selectedMedicine, setSelectedMedicine] = useState<string>(initialMed);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   // Debounce search query (250ms)
@@ -48,6 +51,14 @@ export const DrugRecommendation: React.FC = () => {
   const recommendMutation = useMutation({
     mutationFn: (medicineName: string) => api.recommendDrug(medicineName),
   });
+
+  // Auto-load alternatives if navigated with ?medicine=...
+  useEffect(() => {
+    if (initialMed) {
+      recommendMutation.mutate(initialMed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMed]);
 
   const handleSelectMedicine = (med: string) => {
     setSelectedMedicine(med);
