@@ -1,222 +1,223 @@
-# 🩺 AI-Powered Healthcare Intelligence Network
+# AI-Powered Healthcare Intelligence Network (HealthAI)
 
-> **Modern Full-Stack Healthcare Intelligence Platform: React 19 Frontend + Django 5 REST Backend with PWA and Mobile-First Chrome Android Support.**
+Full-stack clinical decision-support and patient navigation platform built with **Django 5 + Django REST Framework** on the backend and **React 19 + Vite + TypeScript + Tailwind CSS (PWA)** on the frontend.
 
 ---
 
-## 📌 Architecture Overview
+## Architecture Overview
 
-The system migrates the original Streamlit application into a modern, decoupled production architecture:
-
-```
+```text
 ├── backend/                       # Django 5 + Django REST Framework API
 │   ├── apps/
-│   │   ├── core/                  # Singleton model loaders & standardized exception handlers
-│   │   ├── disease/               # Disease prediction & symptoms autocomplete
-│   │   ├── drugs/                 # 9,720-drug catalog & cosine similarity recommendation
-│   │   ├── heart/                 # 22-feature BRFSS heart risk & SHAP attribution
-│   │   └── chatbot/               # Medibot RAG LLM endpoint with SSE streaming
+│   │   ├── core/                  # Singleton ML/RAG loaders & exception handlers
+│   │   ├── disease/               # Hybrid clinical triage, follow-ups, universal search & drugs lookup
+│   │   ├── doctors/               # AI Doctor Recommender, report extraction, Places/OSM/NPI sync & XAI
+│   │   ├── drugs/                 # 9,720-drug catalog search & NLP similarity recommendations
+│   │   ├── heart/                 # 22-indicator BRFSS cardiovascular risk & SHAP attribution
+│   │   └── chatbot/               # Medibot AI RAG assistant (FAISS + Groq LLM + SSE streaming)
 │   ├── config/                    # Django settings, URLs, ASGI/WSGI
-│   └── tests/                     # 17 comprehensive pytest parity test cases
-├── frontend/                      # React 19 + Vite + TypeScript Frontend
+│   ├── tests/                     # Pytest suite (34 automated tests)
+│   └── manage.py
+├── frontend/                      # React 19 + TypeScript + Vite PWA
 │   ├── src/
-│   │   ├── components/            # Design system (Navbar, BottomNav, Stepper, TagInput, Modal)
-│   │   ├── pages/                 # Home, Disease, Drugs, Heart, Medibot, NotFound
-│   │   ├── lib/                   # API client (VITE_API_URL, timeouts, SSE streaming)
-│   │   └── context/               # Dark/Light theme provider with system detection
-│   └── public/                    # PWA icons (192, 512 maskable) & manifest
-├── legacy/                        # Untouched backup of original Streamlit pages
-├── data/                          # Medical datasets (CSVs, reference dictionaries)
-├── models/                        # Pre-trained ML models (.pkl, .joblib)
-└── vectorstore/                   # FAISS vector database for clinical RAG
+│   │   ├── components/            # Navbar, BottomNav, LanguageSwitcher, Stepper, TagInput, UI kit
+│   │   ├── context/               # Theme provider (Light/Dark)
+│   │   ├── i18n/                  # react-i18next setup + en / hi / mr locale dictionaries
+│   │   ├── lib/                   # API client, language persistence & SSE chat streaming
+│   │   └── pages/                 # Home, DiseasePrediction, DoctorRecommendation, DrugRecommendation, HeartRiskAssessment, Medibot
+│   ├── .env.example
+│   └── package.json
+├── data/                          # Clinical datasets (symptoms, descriptions, 9,720 medicines, diets/workouts)
+├── models/                        # Pre-trained ML models (.pkl / .joblib)
+├── vectorstore/                   # FAISS vector store for Medibot RAG
+├── .env.example                   # Root environment template
+└── requirements.txt               # Python backend dependencies
 ```
 
 ---
 
-## 🚀 Key Modules & Endpoints
+## Key Modules & API Endpoints
 
-| Module | Route / Endpoint | Description |
+| Module | Endpoints | Capabilities |
 |---|---|---|
-| **Health** | `GET /api/v1/health/` | API status & Groq configuration check |
-| **Disease Prediction** | `POST /api/v1/disease/predict/`<br>`GET /api/v1/disease/symptoms/`<br>`GET /api/v1/disease/search/?q=` | Random Forest classification on 132 symptoms + precautions, medications, diet, and workouts |
-| **Drug Recommendation** | `GET /api/v1/drugs/?q=&page=`<br>`POST /api/v1/drugs/recommend/` | Paginated search across 9,720 medicines & NLP cosine similarity recommendations |
-| **Heart Risk** | `GET /api/v1/heart/options/`<br>`POST /api/v1/heart/assess/` | EasyEnsemble + SHAP attribution across 22 CDC BRFSS lifestyle & clinical indicators |
-| **Medibot AI** | `POST /api/v1/chat/` | Clinical health education assistant with LangChain + FAISS + Groq and SSE streaming |
+| **Health** | `GET /api/v1/health/` | API liveness check and Groq configuration status |
+| **Disease Prediction & Triage** | `POST /api/v1/disease/triage/`<br>`POST /api/v1/disease/follow-ups/`<br>`POST /api/v1/disease/predict/`<br>`GET /api/v1/disease/symptoms/`<br>`GET /api/v1/disease/search/?q=&lang=` | Hybrid Groq Clinical LLM + RandomForest baseline, multi-select follow-up questions for `< 3` symptoms, urgency stratification, precautions, diets, exercises, recommended catalog drugs, universal disease encyclopedia, and direct specialist handoff |
+| **AI Doctor Recommendation** | `POST /api/v1/doctors/recommend/`<br>`POST /api/v1/doctors/analyze-report/`<br>`POST /api/v1/doctors/sync-registry/`<br>`GET /api/v1/doctors/specializations/`<br>`GET /api/v1/doctors/profiles/`<br>`POST /api/v1/doctors/import/`<br>`GET /api/v1/doctors/import-template/`<br>`GET,POST /api/v1/doctors/<doctor_id>/reviews/` | Matches symptoms, uploaded medical reports (PDF/TXT/CSV/JSON/image), consultation fee budget, distance, and verified ratings with Google Places API (New) primary lookup, OpenStreetMap Overpass / US NPPES NPI fallbacks, profile comparison, and Explainable AI (XAI) scorecards |
+| **Drug Recommendation** | `GET /api/v1/drugs/?q=&page=`<br>`POST /api/v1/drugs/recommend/` | Search across 9,720 medications and discover similar compositions via cosine similarity |
+| **Heart Risk Assessment** | `GET /api/v1/heart/options/`<br>`POST /api/v1/heart/assess/` | Evaluates 22 CDC BRFSS lifestyle/clinical factors with SHAP feature-importance explanations |
+| **Medibot AI Assistant** | `POST /api/v1/chat/` | Structured Markdown responses grounded in FAISS medical literature + Groq LLM (supports SSE streaming) |
+| **Multilingual Support** | Navbar switcher (`en`, `hi`, `mr`) | Instant **English**, **Hindi (`हिन्दी`)**, and **Marathi (`मराठी`)** UI labels via `react-i18next` and dynamic clinical outputs via Groq |
 
 ---
 
-## 💻 Quick Start: Setup from Scratch on Another Device
+## Prerequisites
 
-Follow these exact steps to set up and run the project from a fresh state on any computer (Windows, macOS, or Linux).
+Make sure the following are installed on your machine:
 
-### Prerequisites:
-- **Python 3.10 or 3.11** installed and added to PATH (`python --version`)
-- **Node.js v18+ or v20+** installed (`node -v` and `npm -v`)
-- **Git** installed (`git --version`)
-
----
-
-### Step 1: Clone the Repository & Setup Environment
-
-Open your terminal:
-
-```bash
-# 1. Clone the project repository
-git clone https://github.com/Pankajsangale16/AI-Powered-Healthcare-Intelligence-Network.git
-cd AI-Powered-Healthcare-Intelligence-Network
-
-# 2. Create your .env file from the example template
-# On Windows PowerShell:
-Copy-Item .env.example .env
-# On Windows CMD:
-copy .env.example .env
-# On Linux / macOS:
-cp .env.example .env
-```
-
-> **Important:** Open the newly created `.env` file and add your Groq API key:  
-> `GROQ_API_KEY=gsk_your_key_here`
+- **Python 3.11** (or 3.10+) added to `PATH` (`python --version`)
+- **Node.js 18+** (or 20+) and **npm** (`node -v`, `npm -v`)
+- **Git** (`git --version`)
+- **API Keys:**
+  - **Groq API Key** (`GROQ_API_KEY`) — required for Medibot AI, Hybrid Disease Triage LLM reasoning, universal disease search beyond the local CSV, and dynamic Hindi/Marathi clinical translations.
+  - **Google Places API (New) Key** (`GOOGLE_PLACES_API_KEY`) — recommended for live local doctor lookup, star ratings, and coordinates (falls back to OpenStreetMap Overpass / US NPI Registry when omitted).
 
 ---
 
-### Step 2: Backend Setup (Python + Django REST Framework)
+## Running the Project from Start
 
-#### On Windows (PowerShell):
+### Step 1: Clone the Repository & Configure Environment Variables
+
+1. Clone the repository and enter the project folder:
+   ```bash
+   git clone https://github.com/Pankajsangale16/AI-Powered-Healthcare-Intelligence-Network.git
+   cd AI-Powered-Healthcare-Intelligence-Network
+   ```
+
+2. Copy `.env.example` to `.env` in the project root:
+   - **Windows PowerShell:**
+     ```powershell
+     Copy-Item .env.example .env
+     ```
+   - **Windows CMD:**
+     ```cmd
+     copy .env.example .env
+     ```
+   - **Linux / macOS:**
+     ```bash
+     cp .env.example .env
+     ```
+
+3. Open `.env` and fill in your keys:
+   ```env
+   DJANGO_SECRET_KEY=replace-with-a-random-secret-key
+   DJANGO_DEBUG=True
+   DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0,*
+
+   GROQ_API_KEY=gsk_your_groq_api_key_here
+   GROQ_MODEL=openai/gpt-oss-120b
+
+   GOOGLE_PLACES_API_KEY=your_google_places_api_key_here
+   HF_TOKEN=your_optional_huggingface_token
+   VITE_API_URL=http://localhost:8000/api/v1
+   ```
+
+4. *(Optional)* Copy `frontend/.env.example` to `frontend/.env` if you need a custom backend URL (default is `http://localhost:8000/api/v1`):
+   ```powershell
+   Copy-Item frontend\.env.example frontend\.env
+   ```
+
+---
+
+### Step 2: Set Up & Start the Backend (Django + ML/RAG)
+
+Open **Terminal 1** in the project root (`AI-Powered-Healthcare-Intelligence-Network`):
+
+#### Windows PowerShell
 ```powershell
 # 1. Create a virtual environment
 python -m venv venv
 
-# 2. Activate the virtual environment
+# 2. Allow activation in this PowerShell session & activate venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\venv\Scripts\Activate.ps1
 
-# 3. Upgrade pip and install all Python dependencies
+# 3. Upgrade pip and install dependencies
 python -m pip install --upgrade pip
-pip install -r requirements.txt -c constraints.txt
+pip install -r requirements.txt
 
-# 4. Apply database migrations
+# 4. Run database migrations (creates backend/db.sqlite3)
 python backend\manage.py migrate
 
-# 5. (Optional) Run test suite to verify ML models
-pytest -v backend
-
-# 6. Start the backend server on port 8000
+# 5. Start the Django API server
 python backend\manage.py runserver 0.0.0.0:8000
 ```
 
-#### On Windows (Command Prompt - CMD):
+#### Windows Command Prompt (CMD)
 ```cmd
 python -m venv venv
 venv\Scripts\activate.bat
 python -m pip install --upgrade pip
-pip install -r requirements.txt -c constraints.txt
+pip install -r requirements.txt
 python backend\manage.py migrate
 python backend\manage.py runserver 0.0.0.0:8000
 ```
 
-#### On Linux / macOS:
+#### Linux / macOS
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt -c constraints.txt
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 python backend/manage.py migrate
 python backend/manage.py runserver 0.0.0.0:8000
 ```
 
-*Backend API will be running at:* `http://localhost:8000/api/v1/health/`
+Once started, verify the backend health endpoint in your browser or curl:
+- `http://localhost:8000/api/v1/health/`
 
 ---
 
-### Step 2: Frontend Setup (React + Vite + TypeScript PWA)
+### Step 3: Set Up & Start the Frontend (React + Vite)
 
-Open a **second terminal** and navigate to the `frontend` directory:
+Keep **Terminal 1** running, open **Terminal 2**, and run:
 
 ```bash
 cd frontend
 
-# 1. (First-time only) Install node dependencies
+# 1. Install npm packages (first time only)
 npm install
 
-# 2. Start the development server with local network access enabled
+# 2. Start the Vite dev server on port 5173
 npm run dev -- --host 0.0.0.0 --port 5173
 ```
 
-*Frontend will be running at:* `http://localhost:5173/`
+Open the application in your browser:
+- **App URL:** `http://localhost:5173/`
 
 ---
 
-### Step 3: Accessing the Application
+## Verification, Testing & Production Build
 
-- **On Desktop:** Open [http://localhost:5173/](http://localhost:5173/) in Chrome, Edge, or Brave.
-- **On Mobile (Android Chrome):** Open `http://<YOUR_PC_IP>:5173/` on the same Wi-Fi network, or use USB debugging:
-  ```bash
-  adb reverse tcp:5173 tcp:5173
-  adb reverse tcp:8000 tcp:8000
-  ```
-  Then open `http://localhost:5173/` directly on your mobile device.
-
-
----
-
-## 📱 Testing on a Real Android Phone over LAN
-
-To test the mobile experience on a real Android device (Chrome Android) connected to the same Wi-Fi network:
-
-### Option A: Local Network IP
-1. Find your computer's local IP address (`ipconfig` on Windows or `ifconfig` on Linux/macOS, e.g., `192.168.1.50`).
-2. Update `frontend/.env`:
-   ```env
-   VITE_API_URL=http://<YOUR_LOCAL_IP>:8000/api/v1
-   ```
-3. Restart frontend: `npm run dev -- --host 0.0.0.0`
-4. On your Android phone, open Chrome and navigate to `http://<YOUR_LOCAL_IP>:5173`.
-5. Tap **Add to Home screen** in Chrome to install the PWA.
-
-### Option B: Android Debug Bridge (`adb reverse`) over USB
-```bash
-# Connect Android phone with USB Debugging enabled
-adb reverse tcp:5173 tcp:5173
-adb reverse tcp:8000 tcp:8000
-```
-Then navigate to `http://localhost:5173` directly on your Android phone's Chrome browser!
-
----
-
-## 🧪 Automated Testing
-
-To run the verification test suite comparing API outputs with original Streamlit algorithms:
-
+### Run Backend Automated Tests
+From the project root with your virtual environment activated:
 ```powershell
 pytest -v backend
 ```
 
----
-
-## 🐳 Docker Deployment
-
-> **Prerequisite:** [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/) must be installed and running.
-
-Run both frontend and backend using Docker Compose:
-
+### Run Frontend Typecheck, Build & Lint
+From `frontend/` (or with `--prefix frontend` from root):
 ```bash
-docker compose up --build
-```
-*(Or `docker-compose up --build` if using legacy Compose v1)*
-
-To run in the background (detached):
-```bash
-docker compose up -d --build
-```
-
-To stop containers:
-```bash
-docker compose down
+npm --prefix frontend run build
+npm --prefix frontend run lint
 ```
 
 ---
 
-## ⚖️ Legal & Medical Disclaimer
+## Testing on Mobile (Android Chrome over LAN / USB)
 
-*This platform is intended solely for educational and clinical decision support demonstration. It is not a substitute for professional medical diagnosis or clinical treatment.*
+### Option A: Same Wi-Fi Network
+1. Find your PC's local IP address (`ipconfig` on Windows, `ifconfig` or `ip addr` on Linux/macOS).
+2. Set `VITE_API_URL=http://<YOUR_LOCAL_IP>:8000/api/v1` in `frontend/.env`.
+3. Restart the Vite dev server (`npm run dev -- --host 0.0.0.0 --port 5173`).
+4. Open `http://<YOUR_LOCAL_IP>:5173/` in Chrome on your phone.
 
+### Option B: USB Debugging (`adb reverse`)
+```bash
+adb reverse tcp:5173 tcp:5173
+adb reverse tcp:8000 tcp:8000
+```
+Then open `http://localhost:5173/` on the connected Android device.
+
+---
+
+## Troubleshooting
+
+- **PowerShell blocks `Activate.ps1`:** Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` before `.\venv\Scripts\Activate.ps1`, or invoke Python directly as `.\venv\Scripts\python.exe`.
+- **Groq / Doctor Places features fall back to baseline:** Check that `.env` exists in the **project root** (not inside `backend/`) with valid `GROQ_API_KEY` and `GOOGLE_PLACES_API_KEY`, then restart the Django server.
+- **Port 8000 or 5173 already in use:** Stop the previous server process or run Django/Vite on another port (and match `VITE_API_URL` accordingly).
+
+---
+
+## Medical & Legal Disclaimer
+
+This platform is provided strictly for educational and clinical decision-support navigation. It does not perform medical diagnosis or replace evaluation by a licensed healthcare professional.
