@@ -1103,17 +1103,31 @@ class ChatbotService:
             logger.error("Failed to load vector store: %s", e)
 
         groq_api_key = os.environ.get("GROQ_API_KEY")
+        self._groq_api_key = groq_api_key
+        self._groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
         if groq_api_key:
             from langchain_groq import ChatGroq
-            groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
             self.llm = ChatGroq(
                 temperature=0.3,
-                model=groq_model,
+                model=self._groq_model,
                 api_key=groq_api_key
             )
-            logger.info("ChatGroq LLM initialized with model %s", groq_model)
+            logger.info("ChatGroq LLM initialized with model %s", self._groq_model)
         else:
             logger.warning("GROQ_API_KEY is not configured.")
+
+    def _iter_llm_candidates(self):
+        yield self.llm
+        if not getattr(self, "_groq_api_key", None):
+            return
+        from langchain_groq import ChatGroq
+        for fallback_model in ("openai/gpt-oss-20b", "qwen/qwen3.8-27b", "allam-2-7b"):
+            if fallback_model != getattr(self, "_groq_model", ""):
+                yield ChatGroq(
+                    temperature=0.3,
+                    model=fallback_model,
+                    api_key=self._groq_api_key,
+                )
 
     @staticmethod
     def expand_query(question: str) -> str:
@@ -1182,7 +1196,20 @@ Use these exact sections (if the user asks a general medical question rather tha
             context_text = "\n\n".join([doc.page_content for doc in docs])
 
         prompt = self.get_prompt_text().format(context=context_text, question=question)
-        response = self.llm.invoke(prompt)
+        response = None
+        last_exc = None
+        for candidate_llm in self._iter_llm_candidates():
+            try:
+                response = candidate_llm.invoke(prompt)
+                break
+            except Exception as exc:
+                last_exc = exc
+                if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                    logger.warning("Groq model rate-limited, trying fallback model: %s", exc)
+                    continue
+                raise
+        if response is None and last_exc is not None:
+            raise last_exc
 
         sources_unique = list(dict.fromkeys(source_docs))
         return {
@@ -1214,10 +1241,21 @@ Use these exact sections (if the user asks a general medical question rather tha
         import json
         yield f"event: meta\ndata: {json.dumps({'sources': sources_unique})}\n\n"
 
-        for chunk in self.llm.stream(prompt):
-            content = getattr(chunk, "content", "")
-            if content:
-                yield f"event: token\ndata: {json.dumps({'token': content})}\n\n"
+        for candidate_llm in self._iter_llm_candidates():
+            yielded_any = False
+            try:
+                for chunk in candidate_llm.stream(prompt):
+                    content = getattr(chunk, "content", "")
+                    if content:
+                        yielded_any = True
+                        yield f"event: token\ndata: {json.dumps({'token': content})}\n\n"
+                break
+            except Exception as exc:
+                if not yielded_any and ("429" in str(exc) or "rate_limit" in str(exc).lower()):
+                    logger.warning("Groq stream rate-limited, trying fallback model: %s", exc)
+                    continue
+                yield f"event: error\ndata: {json.dumps({'error': str(exc)})}\n\n"
+                break
 
         yield f"event: done\ndata: {json.dumps({'status': 'complete'})}\n\n"
 

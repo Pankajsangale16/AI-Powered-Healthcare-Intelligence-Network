@@ -1,3 +1,5 @@
+import json
+from unittest.mock import MagicMock, patch
 import pytest
 
 from apps.core.services import ServiceRegistry
@@ -117,3 +119,35 @@ class TestDiseaseHybridTriage:
         assert triage_resp.status_code == 200
         triage_data = triage_resp.json()
         assert len(triage_data["recommended_drugs"]) >= 3
+
+    def test_triage_handles_non_numeric_llm_confidence_without_500(self, api_client):
+        mock_choice = MagicMock()
+        mock_choice.message.content = json.dumps({
+            "primary_assessment": "Acute Viral Pharyngitis",
+            "description": "Common viral throat inflammation.",
+            "differentials": [
+                {"disease": "Acute Viral Pharyngitis", "confidence": "fifty", "reasoning": "Fits sore throat."},
+                {"disease": "Common Cold", "confidence": "30%", "reasoning": "Mild nasal symptoms."},
+            ],
+            "triage_level": "low",
+            "precautions": ["Rest voice and hydrate"],
+            "medications": ["Lozenges"],
+            "diet": ["Warm liquids"],
+            "exercises": ["Rest until throat pain resolves"],
+            "recommended_specialist": "ENT / Otolaryngology",
+        })
+        mock_resp = MagicMock()
+        mock_resp.choices = [mock_choice]
+        mock_client = MagicMock()
+        mock_client.chat.completions.create.return_value = mock_resp
+
+        with patch("groq.Groq", return_value=mock_client):
+            resp = api_client.post(
+                "/api/v1/disease/triage/",
+                {"symptoms": ["throat_irritation", "mild_fever"], "severity": "mild"},
+                format="json",
+            )
+        assert resp.status_code == 200
+        diffs = resp.json()["confidence_scores"]
+        assert diffs[0]["confidence"] == 50.0
+        assert diffs[1]["confidence"] == 30.0

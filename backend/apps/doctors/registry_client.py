@@ -84,14 +84,20 @@ def map_taxonomy_to_specialization(raw_text: str) -> str:
     return raw_text.strip().title()[:120]
 
 
+_GEOCODE_CACHE: Dict[str, Optional[Dict[str, Any]]] = {}
+
+
 def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
     """
     Resolve a city/region string into real coordinates via Open-Meteo Geocoding API,
-    with Nominatim fallback.
+    with Nominatim fallback and in-memory caching.
     """
     q = (location_query or "").strip()
     if not q:
         return None
+    cache_key = q.lower()
+    if cache_key in _GEOCODE_CACHE:
+        return _GEOCODE_CACHE[cache_key]
 
     # Try clean primary city token first if comma-separated (e.g. "Mumbai, India" -> "Mumbai")
     primary_token = q.split(",")[0].strip()
@@ -101,7 +107,7 @@ def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
             "https://geocoding-api.open-meteo.com/v1/search",
             params={"name": primary_token, "count": 5, "language": "en", "format": "json"},
             headers=HTTP_HEADERS,
-            timeout=8,
+            timeout=5,
         )
         if resp.status_code == 200:
             results = resp.json().get("results") or []
@@ -115,7 +121,7 @@ def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
                         if rest in haystack:
                             best = cand
                             break
-                return {
+                geo_res = {
                     "latitude": float(best["latitude"]),
                     "longitude": float(best["longitude"]),
                     "city": best.get("name", primary_token),
@@ -127,6 +133,8 @@ def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
                     ),
                     "provider": "open_meteo_geocoding",
                 }
+                _GEOCODE_CACHE[cache_key] = geo_res
+                return geo_res
     except Exception as exc:
         logger.warning("Open-Meteo geocoding failed for '%s': %s", q, exc)
 
@@ -135,14 +143,14 @@ def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
             "https://nominatim.openstreetmap.org/search",
             params={"q": q, "format": "json", "limit": 1, "addressdetails": 1},
             headers=HTTP_HEADERS,
-            timeout=8,
+            timeout=3,
         )
         if resp.status_code == 200:
             items = resp.json() or []
             if items:
                 item = items[0]
                 addr = item.get("address", {})
-                return {
+                geo_res = {
                     "latitude": float(item["lat"]),
                     "longitude": float(item["lon"]),
                     "city": addr.get("city") or addr.get("town") or addr.get("village") or primary_token,
@@ -152,6 +160,8 @@ def geocode_location(location_query: str) -> Optional[Dict[str, Any]]:
                     "display_name": item.get("display_name", q),
                     "provider": "osm_nominatim",
                 }
+                _GEOCODE_CACHE[cache_key] = geo_res
+                return geo_res
     except Exception as exc:
         logger.warning("Nominatim geocoding failed for '%s': %s", q, exc)
 

@@ -51,7 +51,13 @@ class DoctorRecommenderService:
         self._embedder_attempted = True
         try:
             from sentence_transformers import SentenceTransformer
-            self._embedder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+            try:
+                self._embedder = SentenceTransformer(
+                    "sentence-transformers/all-MiniLM-L6-v2",
+                    local_files_only=True,
+                )
+            except Exception:
+                self._embedder = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
             logger.info("DoctorRecommenderService loaded SentenceTransformer all-MiniLM-L6-v2")
         except Exception as exc:
             logger.warning("SentenceTransformer unavailable, using TF-IDF + clinical ontology fallback: %s", exc)
@@ -234,8 +240,12 @@ class DoctorRecommenderService:
             except Exception as exc:
                 logger.warning("Query embedding failed: %s", exc)
 
-        # Optional Groq LLM specialty extraction boost (non-diagnostic triage mapping)
-        llm_specialty = self._extract_specialty_via_groq(query_text)
+        # Optional Groq LLM specialty extraction boost only when no standardized symptoms matched
+        llm_specialty = (
+            None
+            if normalized_symptoms or preferred_specialization
+            else self._extract_specialty_via_groq(query_text)
+        )
 
         ranked_specs: List[Dict[str, Any]] = []
         for idx, spec in enumerate(SPECIALIZATIONS):

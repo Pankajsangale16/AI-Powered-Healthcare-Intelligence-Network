@@ -9,6 +9,7 @@ Combines:
 import json
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional
 from thefuzz import process as fuzz_process
 
@@ -157,6 +158,27 @@ class HybridDiseaseTriageService:
     def __init__(self):
         self._disease_search_cache: Dict[str, List[Dict[str, Any]]] = {}
 
+    @staticmethod
+    def _groq_json_chat(client, primary_model: str, messages: List[Dict[str, str]], temperature: float, max_tokens: int):
+        models = [primary_model] + [m for m in ("openai/gpt-oss-20b", "qwen/qwen3.8-27b") if m != primary_model]
+        last_exc = None
+        for m in models:
+            try:
+                return client.chat.completions.create(
+                    model=m,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    response_format={"type": "json_object"},
+                    messages=messages,
+                )
+            except Exception as exc:
+                last_exc = exc
+                if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                    logger.warning("Groq triage model %s rate-limited, falling back: %s", m, exc)
+                    continue
+                raise
+        raise last_exc
+
     def _lookup_recommended_drugs(
         self,
         condition_name: str,
@@ -266,11 +288,11 @@ Return exact JSON:
   "recommended_specialist": "General Medicine"
 }}"""
 
-            completion = client.chat.completions.create(
-                model=model_name,
+            completion = self._groq_json_chat(
+                client=client,
+                primary_model=model_name,
                 temperature=0.1,
                 max_tokens=2500,
-                response_format={"type": "json_object"},
                 messages=[
                     {
                         "role": "system",
@@ -343,11 +365,11 @@ Return exact JSON:
                     "and check red flags. Return ONLY JSON: "
                     '{"questions": [{"id": "q1", "question": "...", "options": ["...", "...", "..."]}]}'
                 )
-                resp = client.chat.completions.create(
-                    model=model_name,
+                resp = self._groq_json_chat(
+                    client=client,
+                    primary_model=model_name,
                     temperature=0.2,
                     max_tokens=1500,
-                    response_format={"type": "json_object"},
                     messages=[
                         {"role": "system", "content": "You are a careful clinical triage assistant. Return valid JSON only."},
                         {"role": "user", "content": prompt},
@@ -577,11 +599,11 @@ Return exact JSON schema:
   "specialist_reason": "Why this specialist should be consulted"
 }}"""
 
-                completion = client.chat.completions.create(
-                    model=model_name,
+                completion = self._groq_json_chat(
+                    client=client,
+                    primary_model=model_name,
                     temperature=0.2,
                     max_tokens=2500,
-                    response_format={"type": "json_object"},
                     messages=[
                         {
                             "role": "system",
@@ -615,15 +637,33 @@ Return exact JSON schema:
                 "high": "High Risk — Urgent Care",
             }
 
+            def _parse_confidence(raw_val: Any, default: float = 20.0) -> float:
+                if isinstance(raw_val, (int, float)):
+                    return round(min(100.0, max(0.0, float(raw_val))), 1)
+                text = str(raw_val or "").strip().lower().rstrip("%")
+                word_map = {
+                    "ten": 10.0, "twenty": 20.0, "thirty": 30.0, "forty": 40.0,
+                    "fifty": 50.0, "sixty": 60.0, "seventy": 70.0, "eighty": 80.0,
+                    "ninety": 90.0, "high": 75.0, "moderate": 50.0, "low": 20.0,
+                }
+                if text in word_map:
+                    return word_map[text]
+                m = re.search(r"\d+(?:\.\d+)?", text)
+                if m:
+                    return round(min(100.0, max(0.0, float(m.group(0)))), 1)
+                return default
+
             diffs = [
                 {
                     "disease": str(d.get("disease", "Clinical Evaluation")),
-                    "confidence": float(d.get("confidence", 20.0)),
+                    "confidence": _parse_confidence(d.get("confidence", 20.0)),
                     "reasoning": str(d.get("reasoning", "")),
                 }
                 for d in (llm_payload.get("differentials") or [])[:5]
-                if d.get("disease")
+                if isinstance(d, dict) and d.get("disease")
             ]
+            if not diffs:
+                diffs = [{"disease": rf_sanitized["primary"], "confidence": 50.0, "reasoning": ""}]
             predicted_disease = str(llm_payload.get("primary_assessment") or diffs[0]["disease"])
             rec_specialist = map_taxonomy_to_specialization(
                 str(llm_payload.get("recommended_specialist") or fallback_specialist)
